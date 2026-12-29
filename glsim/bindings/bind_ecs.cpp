@@ -9,6 +9,7 @@
 #include <pybind11/trampoline_self_life_support.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <format>
 #include <string>
@@ -95,6 +96,18 @@ py::object py_add_component(Registry& p_self, Entity p_entity, const py::handle&
 	if (p_comp_type.is(py::type::of<PyInstancedMeshProxy>())) {
 		return py::cast(PyInstancedMeshProxy(p_self, p_entity, true));
 	}
+	if (p_comp_type.is(py::type::of<PyFieldPlaneProxy>())) {
+		if (!p_self.has<Transform>(p_entity)) {
+			p_self.assign<Transform>(p_entity);
+		}
+		return py::cast(PyFieldPlaneProxy(p_self, p_entity, true));
+	}
+	if (p_comp_type.is(py::type::of<PyLineBatchProxy>())) {
+		if (!p_self.has<Transform>(p_entity)) {
+			p_self.assign<Transform>(p_entity);
+		}
+		return py::cast(PyLineBatchProxy(p_self, p_entity, true));
+	}
 	throw py::type_error(std::format(
 			"Unsupported component type: {}", py::str(p_comp_type).cast<std::string>()));
 }
@@ -123,6 +136,12 @@ py::object py_get_component(Registry& p_self, Entity p_entity, const py::handle&
 	}
 	if (p_comp_type.is(py::type::of<PyInstancedMeshProxy>())) {
 		return py::cast(PyInstancedMeshProxy(p_self, p_entity, false));
+	}
+	if (p_comp_type.is(py::type::of<PyFieldPlaneProxy>())) {
+		return py::cast(PyFieldPlaneProxy(p_self, p_entity, false));
+	}
+	if (p_comp_type.is(py::type::of<PyLineBatchProxy>())) {
+		return py::cast(PyLineBatchProxy(p_self, p_entity, false));
 	}
 	throw py::type_error(std::format(
 			"Unsupported component type: {}", py::str(p_comp_type).cast<std::string>()));
@@ -153,6 +172,12 @@ bool py_has_component(const Registry& p_self, Entity p_entity, const py::handle&
 	if (p_comp_type.is(py::type::of<PyInstancedMeshProxy>())) {
 		return p_self.has<InstancedMeshComponent>(p_entity);
 	}
+	if (p_comp_type.is(py::type::of<PyFieldPlaneProxy>())) {
+		return p_self.has<FieldPlaneComponent>(p_entity);
+	}
+	if (p_comp_type.is(py::type::of<PyLineBatchProxy>())) {
+		return p_self.has<LineBatchComponent>(p_entity);
+	}
 	throw py::type_error(std::format(
 			"Unsupported component type: {}", py::str(p_comp_type).cast<std::string>()));
 }
@@ -181,6 +206,12 @@ bool py_remove_component(Registry& p_self, Entity p_entity, const py::handle& p_
 	}
 	if (p_comp_type.is(py::type::of<PyInstancedMeshProxy>())) {
 		return p_self.remove<InstancedMeshComponent>(p_entity);
+	}
+	if (p_comp_type.is(py::type::of<PyFieldPlaneProxy>())) {
+		return p_self.remove<FieldPlaneComponent>(p_entity);
+	}
+	if (p_comp_type.is(py::type::of<PyLineBatchProxy>())) {
+		return p_self.remove<LineBatchComponent>(p_entity);
 	}
 	throw py::type_error(std::format(
 			"Unsupported component type: {}", py::str(p_comp_type).cast<std::string>()));
@@ -220,7 +251,9 @@ py::object py_get_field(Registry& p_self, const py::handle& p_comp_type, const s
 		if (p_field != "position" && p_field != "rotation" && p_field != "scale") {
 			throw py::value_error("Unknown TransformComponent field: " + p_field);
 		}
+
 		std::vector<float> buf(n * 3, 0.0f);
+
 		for (size_t i = 0; i < n; ++i) {
 			if (Transform* t = p_self.get<Transform>(entities[i])) {
 				const gpukit::Vec3f& v = (p_field == "position") ? t->position
@@ -231,23 +264,33 @@ py::object py_get_field(Registry& p_self, const py::handle& p_comp_type, const s
 				buf[i * 3 + 2] = v.z;
 			}
 		}
-		return make_float32_array(buf, { static_cast<py::ssize_t>(n), 3 }, p_backend);
+
+		const std::array<py::ssize_t, 2> shape = { static_cast<py::ssize_t>(n), 3 };
+
+		return make_float32_array(buf, shape, p_backend);
 	}
 
 	if (p_comp_type.is(py::type::of<PyRigidbodyProxy>())) {
 		if (p_field == "mass") {
 			std::vector<float> buf(n, 0.0f);
+
 			for (size_t i = 0; i < n; ++i) {
 				if (Rigidbody* rb = p_self.get<Rigidbody>(entities[i])) {
 					buf[i] = rb->mass;
 				}
 			}
-			return make_float32_array(buf, { static_cast<py::ssize_t>(n) }, p_backend);
+
+			const std::array<py::ssize_t, 1> shape = { static_cast<py::ssize_t>(n) };
+
+			return make_float32_array(buf, shape, p_backend);
 		}
+
 		if (p_field != "velocity" && p_field != "force_acc") {
 			throw py::value_error("Unknown RigidbodyComponent field: " + p_field);
 		}
+
 		std::vector<float> buf(n * 3, 0.0f);
+
 		for (size_t i = 0; i < n; ++i) {
 			if (Rigidbody* rb = p_self.get<Rigidbody>(entities[i])) {
 				const gpukit::Vec3f& v = (p_field == "velocity") ? rb->velocity : rb->force_acc;
@@ -256,14 +299,19 @@ py::object py_get_field(Registry& p_self, const py::handle& p_comp_type, const s
 				buf[i * 3 + 2] = v.z;
 			}
 		}
-		return make_float32_array(buf, { static_cast<py::ssize_t>(n), 3 }, p_backend);
+
+		const std::array<py::ssize_t, 2> shape = { static_cast<py::ssize_t>(n), 3 };
+
+		return make_float32_array(buf, shape, p_backend);
 	}
 
 	if (p_comp_type.is(py::type::of<PyMaterialProxy>())) {
 		if (p_field != "base_color") {
 			throw py::value_error("Unknown MaterialComponent field: " + p_field);
 		}
+
 		std::vector<float> buf(n * 4, 1.0f);
+
 		for (size_t i = 0; i < n; ++i) {
 			if (MaterialComponent* mat = p_self.get<MaterialComponent>(entities[i])) {
 				buf[i * 4 + 0] = mat->base_color.r;
@@ -272,7 +320,10 @@ py::object py_get_field(Registry& p_self, const py::handle& p_comp_type, const s
 				buf[i * 4 + 3] = mat->base_color.a;
 			}
 		}
-		return make_float32_array(buf, { static_cast<py::ssize_t>(n), 4 }, p_backend);
+
+		const std::array<py::ssize_t, 2> shape = { static_cast<py::ssize_t>(n), 4 };
+
+		return make_float32_array(buf, shape, p_backend);
 	}
 
 	throw py::type_error("Unsupported component type for get_field");
@@ -282,16 +333,18 @@ void py_set_field(Registry& p_self, const py::handle& p_comp_type, const std::st
 		py::object p_array_obj, py::object p_entities_opt) {
 	auto entities = collect_entities(p_self, p_comp_type, std::move(p_entities_opt));
 	auto view = as_contiguous_float32(std::move(p_array_obj));
-	const float* data = view.data();
+	const std::span<const float> data = view.span();
 	const size_t n = std::min<size_t>(entities.size(), static_cast<size_t>(view.info.shape[0]));
 
 	if (p_comp_type.is(py::type::of<PyTransformProxy>())) {
 		if (view.info.ndim != 2 || view.info.shape[1] != 3) {
 			throw py::value_error("TransformComponent field array must have shape (N, 3)");
 		}
+
 		if (p_field != "position" && p_field != "rotation" && p_field != "scale") {
 			throw py::value_error("Unknown TransformComponent field: " + p_field);
 		}
+
 		for (size_t i = 0; i < n; ++i) {
 			if (Transform* t = p_self.get<Transform>(entities[i])) {
 				gpukit::Vec3f& v = (p_field == "position") ? t->position
@@ -302,6 +355,7 @@ void py_set_field(Registry& p_self, const py::handle& p_comp_type, const std::st
 				v.z = data[i * 3 + 2];
 			}
 		}
+
 		return;
 	}
 
@@ -310,19 +364,24 @@ void py_set_field(Registry& p_self, const py::handle& p_comp_type, const std::st
 			if (view.info.ndim != 1) {
 				throw py::value_error("RigidbodyComponent mass array must have shape (N,)");
 			}
+
 			for (size_t i = 0; i < n; ++i) {
 				if (Rigidbody* rb = p_self.get<Rigidbody>(entities[i])) {
 					rb->mass = data[i];
 				}
 			}
+
 			return;
 		}
+
 		if (view.info.ndim != 2 || view.info.shape[1] != 3) {
 			throw py::value_error("RigidbodyComponent vector field must have shape (N, 3)");
 		}
+
 		if (p_field != "velocity" && p_field != "force_acc") {
 			throw py::value_error("Unknown RigidbodyComponent field: " + p_field);
 		}
+
 		for (size_t i = 0; i < n; ++i) {
 			if (Rigidbody* rb = p_self.get<Rigidbody>(entities[i])) {
 				gpukit::Vec3f& v = (p_field == "velocity") ? rb->velocity : rb->force_acc;
@@ -331,6 +390,7 @@ void py_set_field(Registry& p_self, const py::handle& p_comp_type, const std::st
 				v.z = data[i * 3 + 2];
 			}
 		}
+
 		return;
 	}
 
@@ -338,12 +398,14 @@ void py_set_field(Registry& p_self, const py::handle& p_comp_type, const std::st
 		if (p_field != "base_color" || view.info.ndim != 2 || view.info.shape[1] != 4) {
 			throw py::value_error("MaterialComponent base_color array must have shape (N, 4)");
 		}
+
 		for (size_t i = 0; i < n; ++i) {
 			if (MaterialComponent* mat = p_self.get<MaterialComponent>(entities[i])) {
 				mat->base_color = gpukit::Color(
 						data[i * 4 + 0], data[i * 4 + 1], data[i * 4 + 2], data[i * 4 + 3]);
 			}
 		}
+
 		return;
 	}
 

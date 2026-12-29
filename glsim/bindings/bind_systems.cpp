@@ -29,7 +29,12 @@ void bind_systems(py::module_& m) {
 			.def("poll_events", &Window::poll_events);
 
 	py::class_<RenderingSystem, System, py::smart_holder>(m, "RenderingSystem")
-			.def(py::init<GpuContext&, std::shared_ptr<Window>>(), py::keep_alive<1, 2>());
+			.def(py::init<GpuContext&, std::shared_ptr<Window>>(), py::keep_alive<1, 2>())
+			.def_property("clear_color", &RenderingSystem::get_clear_color,
+					&RenderingSystem::set_clear_color, py::return_value_policy::reference_internal)
+			.def_property("ambient_color", &RenderingSystem::get_ambient_color,
+					&RenderingSystem::set_ambient_color,
+					py::return_value_policy::reference_internal);
 
 	py::class_<PhysicsSystem, System, py::smart_holder>(m, "PhysicsSystem")
 			.def(py::init<>())

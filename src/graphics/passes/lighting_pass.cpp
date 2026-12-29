@@ -73,7 +73,8 @@ void LightingPass::execute(
 	// Upload lights UBO
 	{
 		LightUBO* ubo = reinterpret_cast<LightUBO*>(gpukit::buffer_map(_lights_buffer).value());
-		ubo->ambient_color = gpukit::Vec4f(0.2f, 0.2f, 0.2f, 1.0f);
+		ubo->ambient_color = gpukit::Vec4f(
+				queue.ambient_color.r, queue.ambient_color.g, queue.ambient_color.b, 1.0f);
 
 		if (queue.lights.empty()) {
 			// Default directional sun light when scene has no LightComponent entities

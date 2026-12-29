@@ -2,12 +2,12 @@
 
 namespace glsim {
 
-constexpr const char* VERBOSITY_TO_COLOR[] = {
-	[LOG_LEVEL_TRACE] = "\x1B[1m", // None
-	[LOG_LEVEL_INFO] = "\x1B[32m", // Green
-	[LOG_LEVEL_WARNING] = "\x1B[93m", // Yellow
-	[LOG_LEVEL_ERROR] = "\x1B[91m", // Light Red
-	[LOG_LEVEL_FATAL] = "\x1B[31m", // Red
+constexpr std::array<std::string_view, 5> VERBOSITY_TO_COLOR = {
+	"\x1B[1m", // LOG_LEVEL_TRACE
+	"\x1B[32m", // LOG_LEVEL_INFO
+	"\x1B[93m", // LOG_LEVEL_WARNING
+	"\x1B[91m", // LOG_LEVEL_ERROR
+	"\x1B[31m", // LOG_LEVEL_FATAL
 };
 
 static std::string _get_timestamp() {

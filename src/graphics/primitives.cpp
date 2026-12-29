@@ -128,4 +128,71 @@ std::shared_ptr<StaticMesh> create_sphere_mesh(uint32_t sectors, uint32_t stacks
 	return StaticMesh::create(vertices, indices);
 }
 
+std::shared_ptr<StaticMesh> create_arrow_mesh(uint32_t segments) {
+	// Arrow oriented along +Y from y = 0.0 to y = 1.0 (shaft 0..0.7, cone head 0.7..1.0)
+	std::vector<MeshVertex> vertices;
+	std::vector<uint32_t> indices;
+
+	const float shaft_r = 0.07f;
+	const float head_r = 0.19f;
+	const float shaft_h = 0.70f;
+	const float total_h = 1.00f;
+	const float two_pi = 2.0f * static_cast<float>(M_PI);
+
+	auto push_ring = [&](float y, float r, float ny, float nr) {
+		const uint32_t start = static_cast<uint32_t>(vertices.size());
+
+		for (uint32_t i = 0; i <= segments; ++i) {
+			const float u = static_cast<float>(i) / static_cast<float>(segments);
+			const float angle = u * two_pi;
+			const float ca = std::cos(angle);
+			const float sa = std::sin(angle);
+
+			gpukit::Vec3f pos(ca * r, y, sa * r);
+			gpukit::Vec3f nrm = gpukit::Vec3f(ca * nr, ny, sa * nr).normalize();
+			vertices.push_back({ pos, u, nrm, y });
+		}
+
+		return start;
+	};
+
+	auto stitch_rings = [&](uint32_t a, uint32_t b) {
+		for (uint32_t i = 0; i < segments; ++i) {
+			indices.push_back(a + i);
+			indices.push_back(b + i);
+			indices.push_back(a + i + 1);
+			indices.push_back(a + i + 1);
+			indices.push_back(b + i);
+			indices.push_back(b + i + 1);
+		}
+	};
+
+	// Shaft cylinder
+	const uint32_t shaft_bot = push_ring(0.0f, shaft_r, 0.0f, 1.0f);
+	const uint32_t shaft_top = push_ring(shaft_h, shaft_r, 0.0f, 1.0f);
+	stitch_rings(shaft_bot, shaft_top);
+
+	// Cone head
+	const float cone_h = total_h - shaft_h;
+	const float slope_len = std::sqrt(head_r * head_r + cone_h * cone_h);
+	const uint32_t head_base = push_ring(shaft_h, head_r, head_r / slope_len, cone_h / slope_len);
+	const uint32_t head_tip = push_ring(total_h, 0.0f, head_r / slope_len, cone_h / slope_len);
+	stitch_rings(head_base, head_tip);
+
+	// Base cap of cone head
+	const uint32_t cap_center = static_cast<uint32_t>(vertices.size());
+	vertices.push_back(
+			{ gpukit::Vec3f(0.0f, shaft_h, 0.0f), 0.5f, gpukit::Vec3f(0.0f, -1.0f, 0.0f), 0.5f });
+
+	const uint32_t cap_ring = push_ring(shaft_h, head_r, -1.0f, 0.0f);
+
+	for (uint32_t i = 0; i < segments; ++i) {
+		indices.push_back(cap_center);
+		indices.push_back(cap_ring + i + 1);
+		indices.push_back(cap_ring + i);
+	}
+
+	return StaticMesh::create(vertices, indices);
+}
+
 } //namespace glsim
