@@ -227,7 +227,8 @@ RenderQueue RenderingSystem::_extract_render_queue(
 		QueueLight q_light = {};
 		q_light.type = light->type;
 		q_light.position = transform->position;
-		q_light.direction = transform->get_forward();
+		// Shader expects L pointing from surface toward directional light source
+		q_light.direction = -transform->get_forward();
 		q_light.color = light->color;
 		q_light.intensity = light->intensity;
 		q_light.range = light->range;

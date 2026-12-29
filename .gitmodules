@@ -5,3 +5,6 @@
 	path = external/gpukit
 	url = https://github.com/Gl1tchs/gpukit.git
 	branch = master
+[submodule "external/JoltPhysics"]
+	path = external/JoltPhysics
+	url = https://github.com/jrouwe/JoltPhysics.git

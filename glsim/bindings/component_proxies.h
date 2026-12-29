@@ -228,6 +228,9 @@ public:
 		}
 	}
 
+	MotionType get_motion_type() { return _get()->motion_type; }
+	void set_motion_type(MotionType p_type) { _get()->motion_type = p_type; }
+
 	float get_mass() { return _get()->mass; }
 	void set_mass(float p_mass) { _get()->mass = p_mass; }
 
@@ -255,16 +258,48 @@ public:
 	float get_friction() { return _get()->friction; }
 	void set_friction(float p_f) { _get()->friction = p_f; }
 
+	float get_gravity_factor() { return _get()->gravity_factor; }
+	void set_gravity_factor(float p_g) { _get()->gravity_factor = p_g; }
+
 	bool get_is_static() { return _get()->is_static; }
 	void set_is_static(bool p_is_static) { _get()->is_static = p_is_static; }
 
 	bool get_use_gravity() { return _get()->use_gravity; }
 	void set_use_gravity(bool p_use_gravity) { _get()->use_gravity = p_use_gravity; }
 
+	bool get_allow_sleeping() { return _get()->allow_sleeping; }
+	void set_allow_sleeping(bool p_allow) { _get()->allow_sleeping = p_allow; }
+
+	bool get_use_ccd() { return _get()->use_ccd; }
+	void set_use_ccd(bool p_ccd) { _get()->use_ccd = p_ccd; }
+
+	bool get_lock_position_x() { return _get()->lock_position_x; }
+	void set_lock_position_x(bool p_v) { _get()->lock_position_x = p_v; }
+	bool get_lock_position_y() { return _get()->lock_position_y; }
+	void set_lock_position_y(bool p_v) { _get()->lock_position_y = p_v; }
+	bool get_lock_position_z() { return _get()->lock_position_z; }
+	void set_lock_position_z(bool p_v) { _get()->lock_position_z = p_v; }
+
+	bool get_lock_rotation_x() { return _get()->lock_rotation_x; }
+	void set_lock_rotation_x(bool p_v) { _get()->lock_rotation_x = p_v; }
+	bool get_lock_rotation_y() { return _get()->lock_rotation_y; }
+	void set_lock_rotation_y(bool p_v) { _get()->lock_rotation_y = p_v; }
+	bool get_lock_rotation_z() { return _get()->lock_rotation_z; }
+	void set_lock_rotation_z(bool p_v) { _get()->lock_rotation_z = p_v; }
+
 	float get_inverse_mass() { return _get()->get_inverse_mass(); }
 	void add_force(const gpukit::Vec3f& p_force) { _get()->add_force(p_force); }
+	void add_force_at_position(const gpukit::Vec3f& p_force, const gpukit::Vec3f& p_point) {
+		_get()->add_force_at_position(p_force, p_point);
+	}
 	void add_impulse(const gpukit::Vec3f& p_impulse) { _get()->add_impulse(p_impulse); }
+	void add_impulse_at_position(const gpukit::Vec3f& p_impulse, const gpukit::Vec3f& p_point) {
+		_get()->add_impulse_at_position(p_impulse, p_point);
+	}
 	void add_torque(const gpukit::Vec3f& p_torque) { _get()->add_torque(p_torque); }
+	void add_angular_impulse(const gpukit::Vec3f& p_impulse) {
+		_get()->add_angular_impulse(p_impulse);
+	}
 
 private:
 	Rigidbody* _get() { return registry->get<Rigidbody>(entity); }
@@ -295,6 +330,9 @@ public:
 
 	float get_radius() { return _get()->radius; }
 	void set_radius(float p_radius) { _get()->radius = p_radius; }
+
+	float get_half_height() { return _get()->half_height; }
+	void set_half_height(float p_half_height) { _get()->half_height = p_half_height; }
 
 	gpukit::Vec3f& get_half_extents() { return _get()->half_extents; }
 	void set_half_extents(const gpukit::Vec3f& p_extents) { _get()->half_extents = p_extents; }

@@ -7,6 +7,7 @@ project(glsim VERSION 0.1.0)
 # ------------------------------------------------------------------------------
 option(GL_BUILD_TESTS "Build tests" ON)
 option(GL_BUILD_SANDBOX "Build sandbox application" ON)
+option(GL_USE_JOLT_PHYSICS "Use Jolt Physics engine backend" ON)
 
 # ------------------------------------------------------------------------------
 # Configuration
@@ -42,6 +43,30 @@ add_subdirectory(external/gpukit)
 
 add_subdirectory(external/pybind11)
 
+if(GL_USE_JOLT_PHYSICS)
+    set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+    set(JPH_BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+    set(DOUBLE_PRECISION OFF CACHE BOOL "" FORCE)
+    set(OVERRIDE_CXX_FLAGS OFF CACHE BOOL "" FORCE)
+    set(INTERPROCEDURAL_OPTIMIZATION OFF CACHE BOOL "" FORCE)
+    set(ENABLE_ALL_WARNINGS OFF CACHE BOOL "" FORCE)
+    set(DEBUG_RENDERER_IN_DEBUG_AND_RELEASE OFF CACHE BOOL "" FORCE)
+    set(PROFILER_IN_DEBUG_AND_RELEASE OFF CACHE BOOL "" FORCE)
+    set(ENABLE_OBJECT_STREAM OFF CACHE BOOL "" FORCE)
+    set(ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+    set(JPH_USE_DX12 OFF CACHE BOOL "" FORCE)
+    set(JPH_USE_VK OFF CACHE BOOL "" FORCE)
+    set(JPH_USE_MTL OFF CACHE BOOL "" FORCE)
+    set(JPH_USE_CPU_COMPUTE OFF CACHE BOOL "" FORCE)
+    set(USE_STATIC_MSVC_RUNTIME_LIBRARY OFF CACHE BOOL "" FORCE)
+    set(TARGET_UNIT_TESTS OFF CACHE BOOL "" FORCE)
+    set(TARGET_HELLO_WORLD OFF CACHE BOOL "" FORCE)
+    set(TARGET_PERFORMANCE_TEST OFF CACHE BOOL "" FORCE)
+    set(TARGET_SAMPLES OFF CACHE BOOL "" FORCE)
+    set(TARGET_VIEWER OFF CACHE BOOL "" FORCE)
+    add_subdirectory(external/JoltPhysics/Build)
+endif()
+
 # Build shaders
 add_subdirectory(shaders)
 
@@ -61,6 +86,11 @@ target_include_directories(glsim PUBLIC
 )
 
 target_link_libraries(glsim PUBLIC gpukit::gpukit)
+
+if(GL_USE_JOLT_PHYSICS)
+    target_compile_definitions(glsim PUBLIC GL_USE_JOLT_PHYSICS)
+    target_link_libraries(glsim PRIVATE Jolt)
+endif()
 
 target_precompile_headers(glsim PUBLIC src/pch.h)
 

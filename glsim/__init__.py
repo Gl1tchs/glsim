@@ -14,6 +14,7 @@ from .components import (
     LightType,
     MaterialComponent,
     MeshComponent,
+    MotionType,
     PrimitiveType,
     Rigidbody,
     RigidbodyComponent,
@@ -69,7 +70,19 @@ from .math import (
     Vec3u,
     Vec4f,
 )
-from .physics import PhysicsSystem
+from .physics import (
+    INVALID_CONSTRAINT_HANDLE,
+    ConeConstraintDesc,
+    ConstraintType,
+    ContactEvent,
+    DistanceConstraintDesc,
+    FixedConstraintDesc,
+    HingeConstraintDesc,
+    PhysicsSystem,
+    PointConstraintDesc,
+    RaycastHit,
+    SliderConstraintDesc,
+)
 from .rendering import GpuContext, RenderingSystem, Window
 
 __version__ = "0.1.0"
@@ -114,6 +127,7 @@ __all__ = [
     "CameraComponent",
     "LightType",
     "LightComponent",
+    "MotionType",
     "Rigidbody",
     "RigidbodyComponent",
     "ColliderType",
@@ -128,6 +142,16 @@ __all__ = [
     "Window",
     "RenderingSystem",
     "PhysicsSystem",
+    "ContactEvent",
+    "RaycastHit",
+    "ConstraintType",
+    "INVALID_CONSTRAINT_HANDLE",
+    "FixedConstraintDesc",
+    "PointConstraintDesc",
+    "HingeConstraintDesc",
+    "SliderConstraintDesc",
+    "DistanceConstraintDesc",
+    "ConeConstraintDesc",
     "KeyCode",
     "MouseButton",
     "EventType",
