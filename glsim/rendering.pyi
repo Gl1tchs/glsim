@@ -1,6 +1,9 @@
+from __future__ import annotations
+
 from .components import (
     CameraComponent as CameraComponent,
     CameraProjection as CameraProjection,
+    InstancedMeshComponent as InstancedMeshComponent,
     LightComponent as LightComponent,
     LightType as LightType,
     MaterialComponent as MaterialComponent,

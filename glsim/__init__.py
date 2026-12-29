@@ -1,3 +1,5 @@
+"""High-performance simulation engine."""
+
 from __future__ import annotations
 
 from . import components, ecs, input, math, physics, rendering
@@ -7,6 +9,7 @@ from .components import (
     Collider,
     ColliderComponent,
     ColliderType,
+    InstancedMeshComponent,
     LightComponent,
     LightType,
     MaterialComponent,
@@ -25,6 +28,8 @@ from .ecs import (
     System,
     Timer,
     World,
+    get_array_backend,
+    set_array_backend,
 )
 from .input import (
     EventType,
@@ -68,10 +73,8 @@ from .physics import PhysicsSystem
 from .rendering import GpuContext, RenderingSystem, Window
 
 __version__ = "0.1.0"
-__doc__ = "High performance simulation engine."
 
 __all__ = [
-    "__doc__",
     "__version__",
     "components",
     "ecs",
@@ -116,8 +119,11 @@ __all__ = [
     "ColliderType",
     "Collider",
     "ColliderComponent",
+    "InstancedMeshComponent",
     "World",
     "Timer",
+    "set_array_backend",
+    "get_array_backend",
     "GpuContext",
     "Window",
     "RenderingSystem",

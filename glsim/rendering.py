@@ -1,9 +1,12 @@
+"""GPU context, windowing, and rendering system types."""
+
 from __future__ import annotations
 
 from ._glsim import (
     CameraComponent,
     CameraProjection,
     GpuContext,
+    InstancedMeshComponent,
     LightComponent,
     LightType,
     MaterialComponent,
@@ -19,6 +22,7 @@ __all__ = [
     "RenderingSystem",
     "PrimitiveType",
     "MeshComponent",
+    "InstancedMeshComponent",
     "MaterialComponent",
     "CameraProjection",
     "CameraComponent",

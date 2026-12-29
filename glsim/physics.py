@@ -1,3 +1,5 @@
+"""Rigid-body physics system and physics components."""
+
 from __future__ import annotations
 
 from ._glsim import (

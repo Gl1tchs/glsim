@@ -10,12 +10,19 @@ namespace glsim {
 
 struct QueueInstance {
 	gpukit::Mat4 transform;
-	uint32_t material_index;
+	uint32_t material_index = 0;
 };
 
 struct QueueBatch {
 	std::shared_ptr<StaticMesh> mesh;
 	std::vector<QueueInstance> instances;
+};
+
+struct GpuBatch {
+	std::shared_ptr<StaticMesh> mesh;
+	gpukit::BufferDeviceAddress instance_buffer_addr = 0;
+	gpukit::BufferDeviceAddress material_buffer_addr = 0;
+	uint32_t instance_count = 0;
 };
 
 struct QueueMaterial {
@@ -42,9 +49,11 @@ struct RenderQueue {
 
 	// Drawing Lists
 	std::vector<QueueBatch> opaque_batches;
+	std::vector<GpuBatch> gpu_batches;
 
 	// Resources to upload
 	std::vector<QueueMaterial> materials;
+	std::shared_ptr<Texture> default_texture = nullptr;
 
 	// Scene lights
 	std::vector<QueueLight> lights;

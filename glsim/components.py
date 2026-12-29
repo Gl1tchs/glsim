@@ -1,3 +1,5 @@
+"""Built-in ECS component proxies and enums."""
+
 from __future__ import annotations
 
 from ._glsim import (
@@ -6,6 +8,7 @@ from ._glsim import (
     Collider,
     ColliderComponent,
     ColliderType,
+    InstancedMeshComponent,
     LightComponent,
     LightType,
     MaterialComponent,
@@ -32,4 +35,5 @@ __all__ = [
     "ColliderType",
     "Collider",
     "ColliderComponent",
+    "InstancedMeshComponent",
 ]

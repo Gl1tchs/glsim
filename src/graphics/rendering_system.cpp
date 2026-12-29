@@ -1,11 +1,8 @@
 #include "graphics/rendering_system.h"
 
-#include "core/components.h"
-#include "core/event_system.h"
-#include "core/gpu_context.h"
 #include "core/registry.h"
 #include "core/transform.h"
-#include "gpukit/types.h"
+#include "gpukit/device.h"
 #include "graphics/aabb.h"
 #include "graphics/camera.h"
 #include "graphics/passes/display_pass.h"
@@ -14,8 +11,6 @@
 #include "graphics/passes/lighting_pass.h"
 #include "graphics/passes/ssao_pass.h"
 #include "graphics/primitives.h"
-#include "graphics/render_pass.h"
-#include "graphics/renderer.h"
 
 namespace glsim {
 
@@ -27,7 +22,7 @@ RenderingSystem::RenderingSystem(GpuContext& ctx, std::shared_ptr<Window> window
 	// Create primitives
 	_primitives.cube = create_cube_mesh();
 	_primitives.plane = create_plane_mesh();
-	_primitives.sphere = create_sphere_mesh();
+	_primitives.sphere = create_sphere_mesh(16, 10);
 
 	_white_texture = Texture::create(gpukit::COLOR_WHITE);
 
@@ -87,8 +82,8 @@ void RenderingSystem::on_update(Registry& registry, float dt) {
 	}
 
 	// Resolve Camera
-	const auto [cam_view, cam_proj, cam_pos, cam_frustum] =
-			_get_main_camera_data(registry, (float)size.x / size.y);
+	const auto [cam_view, cam_proj, cam_pos, cam_frustum] = _get_main_camera_data(
+			registry, static_cast<float>(size.x) / static_cast<float>(size.y));
 
 	// Construct render queue
 	RenderQueue queue = _extract_render_queue(registry, cam_frustum, cam_proj * cam_view);
@@ -149,6 +144,7 @@ RenderQueue RenderingSystem::_extract_render_queue(
 		Registry& registry, const Frustum& frustum, gpukit::Mat4 viewproj) {
 	RenderQueue queue;
 	queue.viewproj = viewproj;
+	queue.default_texture = _white_texture;
 
 	// Temporary map to batch by Mesh
 	std::unordered_map<std::shared_ptr<StaticMesh>, std::vector<QueueInstance>> batch_map;
@@ -202,6 +198,25 @@ RenderQueue RenderingSystem::_extract_render_queue(
 		queue.opaque_batches.push_back({ mesh, std::move(instances) });
 	}
 
+	// Extract engine-managed InstancedMeshComponent batches
+	for (auto entity : registry.view<InstancedMeshComponent>()) {
+		auto* inst = registry.get<InstancedMeshComponent>(entity);
+		if (!inst || !inst->data || inst->data->count() == 0) {
+			continue;
+		}
+		std::shared_ptr<StaticMesh> mesh = _resolve_mesh(inst->type);
+		if (!mesh) {
+			continue;
+		}
+		inst->data->sync_gpu();
+		queue.gpu_batches.push_back({
+				mesh,
+				inst->data->instance_buffer_address(),
+				inst->data->material_buffer_address(),
+				inst->data->count(),
+		});
+	}
+
 	// Extract active lights
 	for (auto entity : registry.view<Transform, LightComponent>()) {
 		auto [transform, light] = registry.get_many<Transform, LightComponent>(entity);
@@ -235,4 +250,4 @@ std::shared_ptr<StaticMesh> RenderingSystem::_resolve_mesh(PrimitiveType type) {
 	}
 }
 
-} // namespace glsim
+} //namespace glsim

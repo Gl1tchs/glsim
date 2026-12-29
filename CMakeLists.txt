@@ -96,6 +96,12 @@ endif()
 python_add_library(_glsim
     MODULE
     ${CMAKE_CURRENT_LIST_DIR}/glsim/bindings.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/glsim/bindings/array_bridge.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/glsim/bindings/bind_math.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/glsim/bindings/bind_components.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/glsim/bindings/bind_ecs.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/glsim/bindings/bind_systems.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/glsim/bindings/bind_input.cpp
     WITH_SOABI
 )
 

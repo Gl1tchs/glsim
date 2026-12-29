@@ -1,9 +1,10 @@
+from __future__ import annotations
+
+from collections.abc import Callable
 from enum import Enum, IntEnum
-from typing import Callable, TypeVar, overload
+from typing import Any, overload
 
 from .math import Vec2f, Vec2u
-
-_T = TypeVar("_T")
 
 class KeyCode(IntEnum):
     UNKNOWN = 0
@@ -300,7 +301,7 @@ class MousePressEvent:
 class MouseReleaseEvent:
     button_code: MouseButton
 
-def subscribe_event(event_type: EventType, callback: Callable[[_T], None]) -> int: ...
+def subscribe_event(event_type: EventType, callback: Callable[[Any], None]) -> int: ...
 
 @overload
 def unsubscribe_event(event_type: EventType) -> None: ...

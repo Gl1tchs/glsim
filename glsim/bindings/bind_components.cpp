@@ -1,0 +1,230 @@
+#include "array_bridge.h"
+#include "bindings.h"
+#include "component_proxies.h"
+
+#include <pybind11/native_enum.h>
+#include <pybind11/operators.h>
+
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace glsim {
+
+void PyInstancedMeshProxy::set_positions(py::object p_positions) {
+	// Single-pass direct pack straight from MLX unified memory / NumPy into GPU buffer
+	auto view = as_contiguous_float32(std::move(p_positions));
+	if (view.info.ndim != 2 || view.info.shape[1] != 3) {
+		throw py::value_error("positions must have shape (N, 3)");
+	}
+	_get()->data->set_positions(view.data(), static_cast<uint32_t>(view.info.shape[0]));
+}
+
+void PyInstancedMeshProxy::set_transforms(py::object p_transforms) {
+	auto view = as_contiguous_float32(std::move(p_transforms));
+	if (view.info.ndim != 3 || view.info.shape[1] != 4 || view.info.shape[2] != 4) {
+		throw py::value_error("transforms must have shape (N, 4, 4)");
+	}
+	_get()->data->set_transforms(view.data(), static_cast<uint32_t>(view.info.shape[0]));
+}
+
+void PyInstancedMeshProxy::set_scales(py::object p_scales) {
+	if (py::isinstance<py::float_>(p_scales) || py::isinstance<py::int_>(p_scales)) {
+		_get()->data->set_scales_uniform(p_scales.cast<float>());
+		return;
+	}
+	auto view = as_contiguous_float32(std::move(p_scales));
+	if (view.info.ndim == 1) {
+		_get()->data->set_scales_per_instance(
+				view.data(), static_cast<uint32_t>(view.info.shape[0]));
+	} else if (view.info.ndim == 2 && view.info.shape[1] == 3) {
+		_get()->data->set_scales_vec3(view.data(), static_cast<uint32_t>(view.info.shape[0]));
+	} else {
+		throw py::value_error("scales must be a float, shape (N,), or shape (N, 3)");
+	}
+}
+
+void PyInstancedMeshProxy::set_rotations(py::object p_rotations) {
+	if (!p_rotations || p_rotations.is_none()) {
+		_get()->data->set_rotations(nullptr, 0);
+		return;
+	}
+	auto view = as_contiguous_float32(std::move(p_rotations));
+	if (view.info.ndim != 2 || view.info.shape[1] != 3) {
+		throw py::value_error("rotations must have shape (N, 3)");
+	}
+	_get()->data->set_rotations(view.data(), static_cast<uint32_t>(view.info.shape[0]));
+}
+
+void PyInstancedMeshProxy::set_colors(py::object p_colors) {
+	auto view = as_contiguous_float32(std::move(p_colors));
+	if (view.info.ndim == 2 && view.info.shape[1] == 4) {
+		_get()->data->set_colors_rgba(view.data(), static_cast<uint32_t>(view.info.shape[0]));
+	} else if (view.info.ndim == 2 && view.info.shape[1] == 3) {
+		_get()->data->set_colors_rgb(view.data(), static_cast<uint32_t>(view.info.shape[0]));
+	} else {
+		throw py::value_error("colors must have shape (N, 4) or (N, 3)");
+	}
+}
+
+py::object PyInstancedMeshProxy::get_positions(const std::string& p_backend) {
+	const uint32_t n = _get()->data->count();
+	std::vector<float> buf(static_cast<size_t>(n) * 3, 0.0f);
+	_get()->data->get_positions(buf.data(), n);
+	return make_float32_array(buf, { static_cast<py::ssize_t>(n), 3 }, p_backend);
+}
+
+void bind_components(py::module_& m) {
+	py::class_<AssetHandle>(m, "AssetHandle")
+			.def(py::init<>())
+			.def("is_valid", &AssetHandle::is_valid)
+			.def("ref_count", &AssetHandle::ref_count)
+			.def(py::self == py::self);
+
+	m.attr("INVALID_ASSET_HANDLE") = INVALID_ASSET_HANDLE;
+
+	py::class_<PyTransformProxy>(m, "Transform")
+			.def(py::init<Registry&, Entity, bool>(), py::arg("registry"), py::arg("entity"),
+					py::arg("should_assign") = false)
+			.def_property("position", &PyTransformProxy::get_position,
+					&PyTransformProxy::set_position, py::return_value_policy::reference_internal)
+			.def_property("rotation", &PyTransformProxy::get_rotation,
+					&PyTransformProxy::set_rotation, py::return_value_policy::reference_internal)
+			.def_property("scale", &PyTransformProxy::get_scale, &PyTransformProxy::set_scale,
+					py::return_value_policy::reference_internal)
+			.def("translate", &PyTransformProxy::translate)
+			.def("rotate", &PyTransformProxy::rotate)
+			.def("get_forward", &PyTransformProxy::get_forward)
+			.def("get_right", &PyTransformProxy::get_right)
+			.def("get_up", &PyTransformProxy::get_up)
+			.def("to_mat4", &PyTransformProxy::to_mat4);
+
+	py::native_enum<PrimitiveType>(m, "PrimitiveType", "enum.Enum")
+			.value("CUBE", PrimitiveType::CUBE)
+			.value("PLANE", PrimitiveType::PLANE)
+			.value("SPHERE", PrimitiveType::SPHERE)
+			.export_values()
+			.finalize();
+
+	py::class_<PyMeshProxy>(m, "MeshComponent")
+			.def(py::init<Registry&, Entity, bool>(), py::arg("registry"), py::arg("entity"),
+					py::arg("should_assign") = false)
+			.def_property("primitive_type", &PyMeshProxy::get_primitive_type,
+					&PyMeshProxy::set_primitive_type);
+
+	py::class_<PyMaterialProxy>(m, "MaterialComponent")
+			.def(py::init<Registry&, Entity, bool>(), py::arg("registry"), py::arg("entity"),
+					py::arg("should_assign") = false)
+			.def_property("base_color", &PyMaterialProxy::get_base_color,
+					&PyMaterialProxy::set_base_color, py::return_value_policy::reference_internal)
+			.def_property("diffuse_tex_id", &PyMaterialProxy::get_diffuse_tex_id,
+					&PyMaterialProxy::set_diffuse_tex_id);
+
+	py::native_enum<CameraProjection>(m, "CameraProjection", "enum.IntEnum")
+			.value("ORTHOGRAPHIC", CameraProjection::ORTHOGRAPHIC)
+			.value("PERSPECTIVE", CameraProjection::PERSPECTIVE)
+			.export_values()
+			.finalize();
+
+	py::class_<PyCameraProxy>(m, "CameraComponent")
+			.def(py::init<Registry&, Entity, bool>(), py::arg("registry"), py::arg("entity"),
+					py::arg("should_assign") = false)
+			.def_property(
+					"projection", &PyCameraProxy::get_projection, &PyCameraProxy::set_projection)
+			.def_property("enabled", &PyCameraProxy::get_enabled, &PyCameraProxy::set_enabled)
+			.def_property("fov", &PyCameraProxy::get_fov, &PyCameraProxy::set_fov)
+			.def_property(
+					"zoom_level", &PyCameraProxy::get_zoom_level, &PyCameraProxy::set_zoom_level)
+			.def_property("near_clip", &PyCameraProxy::get_near_clip, &PyCameraProxy::set_near_clip)
+			.def_property("far_clip", &PyCameraProxy::get_far_clip, &PyCameraProxy::set_far_clip)
+			.def_property("aspect_ratio", &PyCameraProxy::get_aspect_ratio,
+					&PyCameraProxy::set_aspect_ratio);
+
+	py::native_enum<LightType>(m, "LightType", "enum.IntEnum")
+			.value("DIRECTIONAL", LightType::DIRECTIONAL)
+			.value("POINT", LightType::POINT)
+			.finalize();
+
+	py::class_<PyLightProxy>(m, "LightComponent")
+			.def(py::init<Registry&, Entity, bool>(), py::arg("registry"), py::arg("entity"),
+					py::arg("should_assign") = false)
+			.def_property("type", &PyLightProxy::get_type, &PyLightProxy::set_type)
+			.def_property("color", &PyLightProxy::get_color, &PyLightProxy::set_color,
+					py::return_value_policy::reference_internal)
+			.def_property("intensity", &PyLightProxy::get_intensity, &PyLightProxy::set_intensity)
+			.def_property("range", &PyLightProxy::get_range, &PyLightProxy::set_range)
+			.def_property("enabled", &PyLightProxy::get_enabled, &PyLightProxy::set_enabled);
+
+	py::class_<PyRigidbodyProxy>(m, "Rigidbody")
+			.def(py::init<Registry&, Entity, bool>(), py::arg("registry"), py::arg("entity"),
+					py::arg("should_assign") = false)
+			.def_property("mass", &PyRigidbodyProxy::get_mass, &PyRigidbodyProxy::set_mass)
+			.def_property("velocity", &PyRigidbodyProxy::get_velocity,
+					&PyRigidbodyProxy::set_velocity, py::return_value_policy::reference_internal)
+			.def_property("force_acc", &PyRigidbodyProxy::get_force_acc,
+					&PyRigidbodyProxy::set_force_acc, py::return_value_policy::reference_internal)
+			.def_property("linear_damping", &PyRigidbodyProxy::get_linear_damping,
+					&PyRigidbodyProxy::set_linear_damping)
+			.def_property("angular_velocity", &PyRigidbodyProxy::get_angular_velocity,
+					&PyRigidbodyProxy::set_angular_velocity,
+					py::return_value_policy::reference_internal)
+			.def_property("torque_acc", &PyRigidbodyProxy::get_torque_acc,
+					&PyRigidbodyProxy::set_torque_acc, py::return_value_policy::reference_internal)
+			.def_property("angular_damping", &PyRigidbodyProxy::get_angular_damping,
+					&PyRigidbodyProxy::set_angular_damping)
+			.def_property("restitution", &PyRigidbodyProxy::get_restitution,
+					&PyRigidbodyProxy::set_restitution)
+			.def_property(
+					"friction", &PyRigidbodyProxy::get_friction, &PyRigidbodyProxy::set_friction)
+			.def_property(
+					"is_static", &PyRigidbodyProxy::get_is_static, &PyRigidbodyProxy::set_is_static)
+			.def_property("use_gravity", &PyRigidbodyProxy::get_use_gravity,
+					&PyRigidbodyProxy::set_use_gravity)
+			.def("get_inverse_mass", &PyRigidbodyProxy::get_inverse_mass)
+			.def("add_force", &PyRigidbodyProxy::add_force)
+			.def("add_impulse", &PyRigidbodyProxy::add_impulse)
+			.def("add_torque", &PyRigidbodyProxy::add_torque);
+
+	py::native_enum<ColliderType>(m, "ColliderType", "enum.IntEnum")
+			.value("SPHERE", ColliderType::SPHERE)
+			.value("BOX", ColliderType::BOX)
+			.value("PLANE", ColliderType::PLANE)
+			.finalize();
+
+	py::class_<PyColliderProxy>(m, "Collider")
+			.def(py::init<Registry&, Entity, bool>(), py::arg("registry"), py::arg("entity"),
+					py::arg("should_assign") = false)
+			.def_property("type", &PyColliderProxy::get_type, &PyColliderProxy::set_type)
+			.def_property("offset", &PyColliderProxy::get_offset, &PyColliderProxy::set_offset,
+					py::return_value_policy::reference_internal)
+			.def_property("radius", &PyColliderProxy::get_radius, &PyColliderProxy::set_radius)
+			.def_property("half_extents", &PyColliderProxy::get_half_extents,
+					&PyColliderProxy::set_half_extents, py::return_value_policy::reference_internal)
+			.def_property("plane_normal", &PyColliderProxy::get_plane_normal,
+					&PyColliderProxy::set_plane_normal, py::return_value_policy::reference_internal)
+			.def_property("plane_distance", &PyColliderProxy::get_plane_distance,
+					&PyColliderProxy::set_plane_distance)
+			.def_property("is_trigger", &PyColliderProxy::get_is_trigger,
+					&PyColliderProxy::set_is_trigger);
+
+	// Component-suffixed aliases for consistent naming
+	m.attr("TransformComponent") = m.attr("Transform");
+	m.attr("RigidbodyComponent") = m.attr("Rigidbody");
+	m.attr("ColliderComponent") = m.attr("Collider");
+
+	py::class_<PyInstancedMeshProxy>(m, "InstancedMeshComponent")
+			.def(py::init<Registry&, Entity, bool>(), py::arg("registry"), py::arg("entity"),
+					py::arg("should_assign") = false)
+			.def_property("primitive_type", &PyInstancedMeshProxy::get_primitive_type,
+					&PyInstancedMeshProxy::set_primitive_type)
+			.def_property_readonly("count", &PyInstancedMeshProxy::get_count)
+			.def("set_positions", &PyInstancedMeshProxy::set_positions, py::arg("positions"))
+			.def("get_positions", &PyInstancedMeshProxy::get_positions, py::arg("backend") = "")
+			.def("set_transforms", &PyInstancedMeshProxy::set_transforms, py::arg("transforms"))
+			.def("set_scales", &PyInstancedMeshProxy::set_scales, py::arg("scales"))
+			.def("set_rotations", &PyInstancedMeshProxy::set_rotations, py::arg("rotations"))
+			.def("set_colors", &PyInstancedMeshProxy::set_colors, py::arg("colors"));
+}
+
+} // namespace glsim

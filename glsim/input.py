@@ -1,3 +1,5 @@
+"""Keyboard, mouse, and window event types and input polling."""
+
 from __future__ import annotations
 
 from ._glsim import (

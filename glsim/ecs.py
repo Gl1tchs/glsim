@@ -1,3 +1,5 @@
+"""Entity-component-system core types, world management, and array backend controls."""
+
 from __future__ import annotations
 
 from ._glsim import (
@@ -8,6 +10,8 @@ from ._glsim import (
     System,
     Timer,
     World,
+    get_array_backend,
+    set_array_backend,
 )
 
 __all__ = [
@@ -18,4 +22,6 @@ __all__ = [
     "System",
     "World",
     "Timer",
+    "set_array_backend",
+    "get_array_backend",
 ]

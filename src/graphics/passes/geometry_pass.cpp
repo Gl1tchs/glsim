@@ -28,7 +28,7 @@ struct MaterialData {
 struct InstanceData {
 	gpukit::Mat4 transform;
 	uint32_t material_id;
-	uint32_t padding[3];
+	uint32_t _padding[3];
 };
 
 GeometryPass::GeometryPass() {
@@ -72,7 +72,8 @@ GeometryPass::GeometryPass() {
 
 	// Allocate texture uniforms
 	_bindless_textures =
-			gpukit::uniform_set_create_bindless(_pipeline->shader, 0, 0, MAX_INSTANCES).value();
+			gpukit::uniform_set_create_bindless(_pipeline->shader, 0, 0, MAX_BINDLESS_TEXTURES)
+					.value();
 }
 
 GeometryPass::~GeometryPass() {
@@ -98,24 +99,43 @@ void GeometryPass::setup(RenderGraph& graph) {
 
 void GeometryPass::execute(
 		gpukit::CommandBuffer cmd, RenderGraph& graph, const RenderQueue& queue) {
-	// Upload materials & bindless descriptors
+	// Upload materials & deduplicated bindless texture descriptors
 	{
 		MaterialData* gpu_mats =
 				reinterpret_cast<MaterialData*>(gpukit::buffer_map(_material_buffer).value());
+
+		std::unordered_map<const Texture*, uint32_t> texture_slots;
+		uint32_t next_tex_slot = 0;
+
+		// Ensure slot 0 always has the default white texture for GPU-driven batches
+		if (queue.default_texture) {
+			texture_slots.emplace(queue.default_texture.get(), 0);
+			next_tex_slot = 1;
+			gpukit::uniform_set_update_texture(_bindless_textures, 0, 0,
+					queue.default_texture->get_image(), queue.default_texture->get_sampler());
+		}
 
 		const size_t mat_count = std::min<size_t>(queue.materials.size(), MAX_INSTANCES);
 		for (size_t i = 0; i < mat_count; ++i) {
 			const auto& q_mat = queue.materials[i];
 
+			uint32_t tex_slot = 0;
+			if (q_mat.albedo_map) {
+				const Texture* tex_ptr = q_mat.albedo_map.get();
+				auto it = texture_slots.find(tex_ptr);
+				if (it != texture_slots.end()) {
+					tex_slot = it->second;
+				} else if (next_tex_slot < MAX_BINDLESS_TEXTURES) {
+					tex_slot = next_tex_slot++;
+					texture_slots.emplace(tex_ptr, tex_slot);
+					gpukit::uniform_set_update_texture(_bindless_textures, 0, tex_slot,
+							q_mat.albedo_map->get_image(), q_mat.albedo_map->get_sampler());
+				}
+			}
+
 			// Write Buffer Data
 			gpu_mats[i].base_color = q_mat.base_color;
-			gpu_mats[i].diffuse_tex_id = static_cast<uint32_t>(i);
-
-			// Update Descriptor
-			if (q_mat.albedo_map) {
-				gpukit::uniform_set_update_texture(_bindless_textures, 0, static_cast<uint32_t>(i),
-						q_mat.albedo_map->get_image(), q_mat.albedo_map->get_sampler());
-			}
+			gpu_mats[i].diffuse_tex_id = tex_slot;
 		}
 		gpukit::buffer_unmap(_material_buffer);
 	}
@@ -201,20 +221,29 @@ void GeometryPass::execute(
 		gpukit::command_bind_graphics_pipeline(cmd, _pipeline->pipeline);
 		gpukit::command_bind_uniform_sets(cmd, _pipeline->shader, 0, _bindless_textures);
 
-		// Draw Loop
-		for (const auto& dc : draw_cmds) {
+		auto draw_batch = [&](const StaticMesh& mesh, gpukit::BufferDeviceAddress instance_addr,
+								  gpukit::BufferDeviceAddress material_addr,
+								  uint32_t instance_count, uint32_t base_instance_offset) {
 			PushConstants pc = {};
-			pc.vertex_buffer_addr = dc.mesh->vertex_buffer_address;
+			pc.vertex_buffer_addr = mesh.vertex_buffer_address;
 			pc.scene_buffer_addr = _scene_buffer_addr;
-			pc.instance_buffer_addr = _instance_buffer_addr;
-			pc.material_buffer_addr = _material_buffer_addr;
-			pc.base_instance_offset = dc.first_instance;
+			pc.instance_buffer_addr = instance_addr;
+			pc.material_buffer_addr = material_addr;
+			pc.base_instance_offset = base_instance_offset;
 
 			gpukit::command_push_constants(cmd, _pipeline->shader, 0, sizeof(PushConstants), &pc);
+			gpukit::command_bind_index_buffer(cmd, mesh.index_buffer, 0, gpukit::IndexType::UINT32);
+			gpukit::command_draw_indexed(cmd, mesh.index_count, instance_count);
+		};
 
-			gpukit::command_bind_index_buffer(
-					cmd, dc.mesh->index_buffer, 0, gpukit::IndexType::UINT32);
-			gpukit::command_draw_indexed(cmd, dc.mesh->index_count, dc.instance_count);
+		for (const auto& dc : draw_cmds) {
+			draw_batch(*dc.mesh, _instance_buffer_addr, _material_buffer_addr, dc.instance_count,
+					dc.first_instance);
+		}
+
+		for (const auto& gb : queue.gpu_batches) {
+			draw_batch(*gb.mesh, gb.instance_buffer_addr, gb.material_buffer_addr,
+					gb.instance_count, 0);
 		}
 	}
 	gpukit::command_end_rendering(cmd);

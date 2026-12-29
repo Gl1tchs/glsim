@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from . import components as components
 from . import ecs as ecs
 from . import input as input
@@ -10,6 +12,7 @@ from .components import (
     Collider as Collider,
     ColliderComponent as ColliderComponent,
     ColliderType as ColliderType,
+    InstancedMeshComponent as InstancedMeshComponent,
     LightComponent as LightComponent,
     LightType as LightType,
     MaterialComponent as MaterialComponent,
@@ -29,6 +32,8 @@ from .ecs import (
     System as System,
     Timer as Timer,
     World as World,
+    get_array_backend as get_array_backend,
+    set_array_backend as set_array_backend,
 )
 from .input import (
     EventType as EventType,
@@ -76,4 +81,3 @@ from .rendering import (
 )
 
 __version__: str
-__doc__: str

@@ -4,9 +4,7 @@
 #include "core/event_system.h"
 #include "core/gpu_context.h"
 #include "core/system.h"
-#include "gpukit/device.h"
 #include "gpukit/matrix.h"
-#include "gpukit/types.h"
 #include "graphics/render_graph.h"
 #include "graphics/render_pass.h"
 #include "graphics/renderer.h"
@@ -14,7 +12,8 @@
 
 namespace glsim {
 
-constexpr size_t MAX_INSTANCES = 1000;
+constexpr size_t MAX_INSTANCES = 65536;
+constexpr size_t MAX_BINDLESS_TEXTURES = 1000;
 
 class RenderingSystem : public System {
 public:

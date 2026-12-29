@@ -1,3 +1,5 @@
+"""Vector, matrix, and color math types."""
+
 from __future__ import annotations
 
 from ._glsim import (

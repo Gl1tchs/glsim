@@ -1,12 +1,16 @@
+"""Tests for registry, math types, component proxies, instancing, and batch ECS fields."""
+
+from __future__ import annotations
+
 import unittest
 
 from glsim import (
+    COLOR_RED,
+    COLOR_WHITE,
     CameraComponent,
     CameraProjection,
     ColliderComponent,
     Color,
-    COLOR_RED,
-    COLOR_WHITE,
     Entity,
     LightComponent,
     LightType,
@@ -105,3 +109,90 @@ class TestScene(unittest.TestCase):
         timer.tick()
         self.assertGreaterEqual(timer.get_delta_time(), 0.0)
         self.assertGreaterEqual(timer.get_total_time(), 0.0)
+
+    def test_instanced_mesh_mlx_and_numpy(self) -> None:
+        from glsim.components import InstancedMeshComponent
+        from glsim.rendering import GpuContext
+
+        gpu = GpuContext()
+        gpu.select()
+
+        world = World()
+        e = world.spawn()
+        inst = world.add_component(e, InstancedMeshComponent)
+        inst.primitive_type = PrimitiveType.SPHERE
+
+        try:
+            import mlx.core as mx
+
+            # Exercises MLX float32 array upload and readback
+            pos = mx.arange(192, dtype=mx.float32).reshape(64, 3)
+            colors = mx.ones((64, 4), dtype=mx.float32)
+            inst.set_scales(0.25)
+            inst.set_positions(pos)
+            inst.set_colors(colors)
+            self.assertEqual(inst.count, 64)
+            got = inst.get_positions("mlx")
+            self.assertAlmostEqual(float(got[0, 0]), 0.0, places=4)
+            self.assertAlmostEqual(float(got[1, 2]), 5.0, places=4)
+            self.assertAlmostEqual(float(got[63, 2]), 191.0, places=4)
+        except ImportError:
+            pass
+
+        try:
+            import numpy as np
+
+            # Exercises single-pass NumPy path + float64 auto-conversion + (N, 4, 4) transforms
+            pos_np = np.zeros((32, 3), dtype=np.float64)
+            scales_np = np.ones((32,), dtype=np.float32)
+            colors_np = np.ones((32, 3), dtype=np.float32)
+            inst.set_positions(pos_np)
+            inst.set_scales(scales_np)
+            inst.set_colors(colors_np)
+            self.assertEqual(inst.count, 32)
+
+            mats = np.broadcast_to(np.eye(4, dtype=np.float32), (16, 4, 4)).copy()
+            inst.set_transforms(mats)
+            self.assertEqual(inst.count, 16)
+        except ImportError:
+            pass
+
+        world.clear()
+
+    def test_batch_ecs_fields(self) -> None:
+        from glsim import get_array_backend, set_array_backend
+
+        try:
+            import mlx.core as mx
+
+            backend = "mlx"
+            new_pos = mx.arange(30, dtype=mx.float32).reshape(10, 3)
+            masses = mx.full((10,), 3.5, dtype=mx.float32)
+        except ImportError:
+            import numpy as np
+
+            backend = "numpy"
+            new_pos = np.arange(30, dtype=np.float32).reshape(10, 3)
+            masses = np.full((10,), 3.5, dtype=np.float32)
+
+        try:
+            set_array_backend(backend)
+            self.assertEqual(get_array_backend(), backend)
+
+            world = World()
+            entities = world.spawn_batch(10)
+            self.assertEqual(len(entities), 10)
+            world.add_components(entities, TransformComponent)
+            world.add_components(entities, RigidbodyComponent)
+
+            world.set_field(TransformComponent, "position", new_pos, entities)
+
+            got_pos = world.get_field(TransformComponent, "position", entities)
+            self.assertEqual(got_pos.shape, (10, 3))
+            self.assertAlmostEqual(float(got_pos[2, 1]), 7.0, places=4)
+
+            world.set_field(RigidbodyComponent, "mass", masses, entities)
+            got_masses = world.get_field(RigidbodyComponent, "mass", entities)
+            self.assertAlmostEqual(float(got_masses[0]), 3.5, places=4)
+        finally:
+            set_array_backend("auto")

@@ -1,3 +1,7 @@
+"""Tests for rigid-body gravity, impulses, and sphere collisions."""
+
+from __future__ import annotations
+
 import os
 import sys
 import unittest
@@ -14,15 +18,15 @@ from glsim import (
 
 
 class TestPhysicsSystem(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.reg = Registry()
         self.physics = PhysicsSystem()
         self.physics.on_init(self.reg)
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         self.physics.on_destroy(self.reg)
 
-    def test_gravity_and_impulse(self):
+    def test_gravity_and_impulse(self) -> None:
         e = self.reg.spawn()
         rb = self.reg.add_component(e, RigidbodyComponent)
         rb.use_gravity = True
@@ -36,7 +40,7 @@ class TestPhysicsSystem(unittest.TestCase):
         rb.add_impulse(Vec3f(0.0, 20.0, 0.0))
         self.assertGreater(rb.velocity.y, 0.0)
 
-    def test_sphere_collision(self):
+    def test_sphere_collision(self) -> None:
         a = self.reg.spawn()
         self.reg.add_component(a, TransformComponent).position = Vec3f(-0.4, 0.0, 0.0)
         rba = self.reg.add_component(a, RigidbodyComponent)

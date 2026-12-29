@@ -1,9 +1,12 @@
+from __future__ import annotations
+
 from .components import (
     CameraComponent as CameraComponent,
     CameraProjection as CameraProjection,
     Collider as Collider,
     ColliderComponent as ColliderComponent,
     ColliderType as ColliderType,
+    InstancedMeshComponent as InstancedMeshComponent,
     LightComponent as LightComponent,
     LightType as LightType,
     MaterialComponent as MaterialComponent,
@@ -18,11 +21,12 @@ from .ecs import (
     INVALID_ASSET_HANDLE as INVALID_ASSET_HANDLE,
     AssetHandle as AssetHandle,
     Entity as Entity,
-    EntityID as EntityID,
     Registry as Registry,
     System as System,
     Timer as Timer,
     World as World,
+    get_array_backend as get_array_backend,
+    set_array_backend as set_array_backend,
 )
 from .input import (
     EventType as EventType,

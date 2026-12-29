@@ -1,3 +1,7 @@
+"""Interactive graphics and physics smoke test (supports --headless)."""
+
+from __future__ import annotations
+
 import os
 import sys
 import time
@@ -70,20 +74,22 @@ def main() -> None:
             window.poll_events()
 
             if Input.is_key_pressed(KeyCode.D):
-                rb.force_acc.x = rb.force_acc.x + 1
+                rb.force_acc.x += 1.0
 
             if Input.is_key_pressed(KeyCode.A):
-                rb.force_acc.x = rb.force_acc.x - 1
+                rb.force_acc.x -= 1.0
 
             if Input.is_key_pressed(KeyCode.W):
-                rb.force_acc.y = rb.force_acc.y + 1
+                rb.force_acc.y += 1.0
 
             if Input.is_key_pressed(KeyCode.S):
-                rb.force_acc.y = rb.force_acc.y - 1
+                rb.force_acc.y -= 1.0
 
         world.update(dt)
-
         last = curr
+
+    world.cleanup()
+    world.clear()
 
 
 if __name__ == "__main__":
