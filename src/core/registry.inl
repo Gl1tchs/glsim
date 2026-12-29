@@ -4,7 +4,16 @@
 
 #include "core/assert.h"
 
-namespace gl {
+namespace glsim {
+
+template <typename T> std::shared_ptr<ComponentPool> ComponentPool::create() {
+	DestructorFn dtor = [](void* ptr) { static_cast<T*>(ptr)->~T(); };
+	CopyConstructFn copy_ctor = nullptr;
+	if constexpr (std::is_copy_constructible_v<T>) {
+		copy_ctor = [](void* dst, const void* src) { new (dst) T(*static_cast<const T*>(src)); };
+	}
+	return std::make_shared<ComponentPool>(sizeof(T), dtor, copy_ctor);
+}
 
 template <std::default_initializable T> T* ComponentPool::add(uint32_t idx) {
 	GL_ASSERT(sizeof(T) == _element_size, "Given template argument T does not match element_size");
@@ -18,11 +27,15 @@ template <std::default_initializable T> T* ComponentPool::add(uint32_t idx) {
 	}
 
 	// Allocate the page if it doesn't exist
-	if (!_pages[page_idx]) {
-		_pages[page_idx] = std::make_unique<uint8_t[]>(PAGE_SIZE * _element_size);
+	if (!_pages[page_idx].data) {
+		_pages[page_idx].data = std::make_unique<uint8_t[]>(PAGE_SIZE * _element_size);
 	}
 
-	void* ptr = _pages[page_idx].get() + (offset * _element_size);
+	void* ptr = _pages[page_idx].data.get() + (offset * _element_size);
+	if (_pages[page_idx].occupied.test(offset) && _destructor) {
+		_destructor(ptr);
+	}
+	_pages[page_idx].occupied.set(offset);
 	return new (ptr) T(); // In-place construction
 }
 
@@ -38,7 +51,7 @@ template <typename T> T* Registry::assign(Entity entity) {
 	}
 
 	if (!_component_pools[component_id]) {
-		_component_pools[component_id] = std::make_shared<ComponentPool>(sizeof(T));
+		_component_pools[component_id] = ComponentPool::create<T>();
 	}
 
 	// Bookkeep
@@ -100,13 +113,13 @@ template <typename... TComponents> std::tuple<TComponents*...> Registry::get_man
 	return std::make_tuple(get<TComponents>(entity)...);
 }
 
-template <typename... TComponents> bool Registry::has(Entity entity) {
+template <typename... TComponents> bool Registry::has(Entity entity) const {
 	if (!is_valid(entity)) {
 		return false;
 	}
 
 	const uint32_t component_ids[] = { get_component_id<TComponents>()... };
-	for (int i = 0; i < sizeof...(TComponents); i++) {
+	for (size_t i = 0; i < sizeof...(TComponents); i++) {
 		if (!_entities[get_entity_index(entity)].mask.test(component_ids[i])) {
 			return false;
 		}
@@ -126,7 +139,7 @@ SceneView<TComponents...>::SceneView(EntityContainer* entities) : _entities(enti
 	} else {
 		// unpack the parameter list and set the component mask accordingly
 		const uint32_t component_ids[] = { get_component_id<TComponents>()... };
-		for (int i = 0; i < sizeof...(TComponents); i++) {
+		for (size_t i = 0; i < sizeof...(TComponents); i++) {
 			_component_mask.set(component_ids[i]);
 		}
 	}
@@ -185,4 +198,4 @@ template <typename... TComponents> bool SceneView<TComponents...>::Iterator::_is
 			(_all || _mask == (_mask & _entities->at(_index).mask));
 }
 
-} //namespace gl
+} //namespace glsim

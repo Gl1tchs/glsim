@@ -2,7 +2,7 @@
 
 #include "graphics/mesh.h"
 
-namespace gl {
+namespace glsim {
 
 const std::vector<MeshVertex> CUBE_VERTICES = {
 	// Front face (Z = 1)
@@ -51,37 +51,38 @@ const std::vector<uint32_t> CUBE_INDICES = {
 	20, 21, 22, 20, 22, 23 // Left
 };
 
-std::shared_ptr<StaticMesh> create_cube_mesh(std::shared_ptr<RenderBackend> backend) {
-	return StaticMesh::create(backend, CUBE_VERTICES, CUBE_INDICES);
+std::shared_ptr<StaticMesh> create_cube_mesh() {
+	return StaticMesh::create(CUBE_VERTICES, CUBE_INDICES);
 }
 
-const std::vector<MeshVertex> PLANE_VERTICES = { { { -0.5f, 0.0f, 0.5f }, 0.0f,
-														 { 0.0f, 1.0f, 0.0f }, 0.0f },
+const std::vector<MeshVertex> PLANE_VERTICES = {
+	{ { -0.5f, 0.0f, 0.5f }, 0.0f, { 0.0f, 1.0f, 0.0f }, 0.0f },
 	{ { 0.5f, 0.0f, 0.5f }, 1.0f, { 0.0f, 1.0f, 0.0f }, 0.0f },
 	{ { 0.5f, 0.0f, -0.5f }, 1.0f, { 0.0f, 1.0f, 0.0f }, 1.0f },
-	{ { -0.5f, 0.0f, -0.5f }, 0.0f, { 0.0f, 1.0f, 0.0f }, 1.0f } };
+	{ { -0.5f, 0.0f, -0.5f }, 0.0f, { 0.0f, 1.0f, 0.0f }, 1.0f },
+};
 
 const std::vector<uint32_t> PLANE_INDICES = { 0, 1, 2, 0, 2, 3 };
 
-std::shared_ptr<StaticMesh> create_plane_mesh(std::shared_ptr<RenderBackend> backend) {
-	return StaticMesh::create(backend, PLANE_VERTICES, PLANE_INDICES);
+std::shared_ptr<StaticMesh> create_plane_mesh() {
+	return StaticMesh::create(PLANE_VERTICES, PLANE_INDICES);
 }
 
-std::shared_ptr<StaticMesh> create_sphere_mesh(
-		std::shared_ptr<RenderBackend> backend, uint32_t sectors, uint32_t stacks) {
+std::shared_ptr<StaticMesh> create_sphere_mesh(uint32_t sectors, uint32_t stacks) {
 	std::vector<MeshVertex> vertices;
 	std::vector<uint32_t> indices;
 
-	Vec3f v_pos;
-	Vec3f v_normal;
+	gpukit::Vec3f v_pos;
+	gpukit::Vec3f v_normal;
 	float s, t;
 
-	float sector_step = 2 * M_PI / sectors;
-	float stack_step = M_PI / stacks;
+	const float pi = std::numbers::pi_v<float>;
+	float sector_step = 2.0f * pi / sectors;
+	float stack_step = pi / stacks;
 	float sector_angle, stack_angle;
 
 	for (unsigned int i = 0; i <= stacks; ++i) {
-		stack_angle = M_PI / 2 - i * stack_step; // starting from pi/2 to -pi/2
+		stack_angle = pi / 2.0f - i * stack_step; // starting from pi/2 to -pi/2
 		float xy = cosf(stack_angle); // r * cos(u)
 		v_pos.z = sinf(stack_angle); // r * sin(u)
 
@@ -124,7 +125,7 @@ std::shared_ptr<StaticMesh> create_sphere_mesh(
 		}
 	}
 
-	return StaticMesh::create(backend, vertices, indices);
+	return StaticMesh::create(vertices, indices);
 }
 
-} //namespace gl
+} //namespace glsim

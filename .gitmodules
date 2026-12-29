@@ -1,7 +1,7 @@
 [submodule "external/pybind11"]
 	path = external/pybind11
 	url = https://github.com/pybind/pybind11.git
-[submodule "external/glgpu"]
-	path = external/glgpu
-    url = https://github.com/Gl1tchs/glgpu.git
-    branch = master
+[submodule "external/gpukit"]
+	path = external/gpukit
+	url = https://github.com/Gl1tchs/gpukit.git
+	branch = master

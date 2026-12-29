@@ -1,14 +1,14 @@
 #include "graphics/aabb.h"
 
-#include "glgpu/math.h"
+#include "gpukit/math.h"
 
-namespace gl {
+namespace glsim {
 
-Frustum Frustum::from_view_proj(const Mat4& view_proj) {
+Frustum Frustum::from_view_proj(const gpukit::Mat4& view_proj) {
 	Frustum frustum;
 
-	// Transpose because GLM matrices are column-major
-	Mat4 m = view_proj.transpose();
+	// Transpose because matrices are column-major
+	gpukit::Mat4 m = view_proj.transpose();
 
 	// Left
 	frustum.planes[0] = m[3] + m[0];
@@ -25,8 +25,10 @@ Frustum Frustum::from_view_proj(const Mat4& view_proj) {
 
 	// Normalize
 	for (int i = 0; i < 6; ++i) {
-		float length = Vec3f(frustum.planes[i]).length();
-		frustum.planes[i] /= length;
+		float length = gpukit::Vec3f(frustum.planes[i]).length();
+		if (length > 0.0f) {
+			frustum.planes[i] /= length;
+		}
 	}
 
 	return frustum;
@@ -34,17 +36,17 @@ Frustum Frustum::from_view_proj(const Mat4& view_proj) {
 
 bool AABB::is_inside_frustum(const Frustum& frustum) const {
 	for (int i = 0; i < 6; ++i) {
-		const Vec4f& plane = frustum.planes[i];
+		const gpukit::Vec4f& plane = frustum.planes[i];
 
 		// Calculate the positive vertex (furthest point in direction of normal)
-		Vec3f p = {
+		gpukit::Vec3f p = {
 			plane.x >= 0 ? max.x : min.x,
 			plane.y >= 0 ? max.y : min.y,
 			plane.z >= 0 ? max.z : min.z,
 		};
 
 		// Plane equation: ax + by + cz + d > 0 is inside
-		if (Vec3f(plane).dot(p) + plane.w < 0) {
+		if (gpukit::Vec3f(plane).dot(p) + plane.w < 0) {
 			// fully outside
 			return false;
 		}
@@ -52,9 +54,9 @@ bool AABB::is_inside_frustum(const Frustum& frustum) const {
 	return true;
 }
 
-AABB AABB::transform(const Mat4& transform) const {
+AABB AABB::transform(const gpukit::Mat4& transform) const {
 	// Transform 8 corners and re-construct AABB
-	Vec3f corners[8] = {
+	gpukit::Vec3f corners[8] = {
 		{ min.x, min.y, min.z },
 		{ max.x, min.y, min.z },
 		{ min.x, max.y, min.z },
@@ -66,17 +68,18 @@ AABB AABB::transform(const Mat4& transform) const {
 	};
 
 	AABB result = {
-		.min = Vec3f(std::numeric_limits<float>::max()),
-		.max = Vec3f(std::numeric_limits<float>::lowest()),
+		.min = gpukit::Vec3f(std::numeric_limits<float>::max()),
+		.max = gpukit::Vec3f(std::numeric_limits<float>::lowest()),
 	};
 
 	for (int i = 0; i < 8; ++i) {
-		const Vec3f transformed = Vec3f(transform * Vec4f(corners[i], 1.0f));
-		result.min = math::min(result.min, transformed);
-		result.max = math::max(result.max, transformed);
+		const gpukit::Vec3f transformed =
+				gpukit::Vec3f(transform * gpukit::Vec4f(corners[i], 1.0f));
+		result.min = gpukit::math::min(result.min, transformed);
+		result.max = gpukit::math::max(result.max, transformed);
 	}
 
 	return result;
 }
 
-} //namespace gl
+} //namespace glsim

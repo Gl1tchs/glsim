@@ -4,27 +4,27 @@
 
 #pragma once
 
-#include "glgpu/matrix.h"
-#include "glgpu/vector.h"
+#include "gpukit/matrix.h"
+#include "gpukit/vector.h"
 
-namespace gl {
+namespace glsim {
 
 struct Transform {
-	Vec3f position = Vec3f::zero();
-	Vec3f rotation = Vec3f::zero();
-	Vec3f scale = Vec3f::one();
+	gpukit::Vec3f position = gpukit::Vec3f::zero();
+	gpukit::Vec3f rotation = gpukit::Vec3f::zero();
+	gpukit::Vec3f scale = gpukit::Vec3f::one();
 
-	void translate(const Vec3f& translation);
+	void translate(const gpukit::Vec3f& translation);
 
-	void rotate(float angle, const Vec3f& axis);
+	void rotate(float angle, const gpukit::Vec3f& axis);
 
-	Vec3f get_forward() const;
-	Vec3f get_right() const;
-	Vec3f get_up() const;
+	gpukit::Vec3f get_forward() const;
+	gpukit::Vec3f get_right() const;
+	gpukit::Vec3f get_up() const;
 
-	Mat4 to_mat4() const;
+	gpukit::Mat4 to_mat4() const;
 };
 
 inline constexpr Transform DEFAULT_TRANSFORM{};
 
-} //namespace gl
+} //namespace glsim

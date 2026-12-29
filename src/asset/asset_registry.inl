@@ -2,7 +2,7 @@
 
 #include "asset/asset_registry.h"
 
-namespace gl {
+namespace glsim {
 
 template <typename T> size_t AssetRegistry<T>::get_asset_size() const { return assets.size(); }
 
@@ -34,4 +34,4 @@ template <typename T> bool AssetRegistry<T>::erase(AssetHandle handle) {
 
 template <typename T> void AssetRegistry<T>::clear() { assets.clear(); }
 
-}; //namespace gl
+} //namespace glsim

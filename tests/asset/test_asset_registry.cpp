@@ -2,7 +2,7 @@
 
 #include "asset/asset_registry.h"
 
-using namespace gl;
+using namespace glsim;
 
 // Dummy asset for testing
 struct MockAsset {

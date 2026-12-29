@@ -2,7 +2,7 @@ import os
 import sys
 import unittest
 
-from pyglsim import World, System
+from glsim import World, System
 
 
 class MySystem(System):

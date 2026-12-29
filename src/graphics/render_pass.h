@@ -1,14 +1,15 @@
 #pragma once
 
-#include "glgpu/matrix.h"
-#include "glgpu/types.h"
+#include "core/components.h"
+#include "gpukit/matrix.h"
+#include "gpukit/types.h"
 #include "graphics/mesh.h"
 #include "graphics/texture.h"
 
-namespace gl {
+namespace glsim {
 
 struct QueueInstance {
-	Mat4 transform;
+	gpukit::Mat4 transform;
 	uint32_t material_index;
 };
 
@@ -18,23 +19,35 @@ struct QueueBatch {
 };
 
 struct QueueMaterial {
-	Color base_color = COLOR_WHITE;
+	gpukit::Color base_color = gpukit::COLOR_WHITE;
 	std::shared_ptr<Texture> albedo_map = nullptr;
+};
+
+struct QueueLight {
+	LightType type = LightType::DIRECTIONAL;
+	gpukit::Vec3f position = gpukit::Vec3f::zero();
+	gpukit::Vec3f direction = gpukit::Vec3f(0.5f, 1.0f, 0.5f);
+	gpukit::Color color = gpukit::COLOR_WHITE;
+	float intensity = 1.0f;
+	float range = 25.0f;
 };
 
 struct RenderQueue {
 	// Scene Globals
-	Mat4 viewproj;
-	Vec3f camera_pos;
+	gpukit::Mat4 viewproj;
+	gpukit::Vec3f camera_pos;
 
 	// Settings
-	Color clear_color;
+	gpukit::Color clear_color;
 
 	// Drawing Lists
 	std::vector<QueueBatch> opaque_batches;
 
 	// Resources to upload
 	std::vector<QueueMaterial> materials;
+
+	// Scene lights
+	std::vector<QueueLight> lights;
 };
 
 class RenderGraph;
@@ -44,9 +57,10 @@ public:
 	virtual ~IRenderPass() = default;
 
 	virtual void setup(RenderGraph& graph) = 0;
-	virtual void execute(CommandBuffer cmd, RenderGraph& graph, const RenderQueue& queue) = 0;
+	virtual void execute(
+			gpukit::CommandBuffer cmd, RenderGraph& graph, const RenderQueue& queue) = 0;
 
-	virtual void on_resize(RenderGraph& graph, const Vec2u& size) {}
+	virtual void on_resize(RenderGraph& graph, const gpukit::Vec2u& size) {}
 };
 
-} //namespace gl
+} //namespace glsim

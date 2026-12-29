@@ -1,8 +1,8 @@
 #pragma once
 
-#include "glgpu/vector.h"
+#include "gpukit/vector.h"
 
-namespace gl {
+namespace glsim {
 
 /**
  * SDL2 Virtual Key Representation
@@ -319,11 +319,11 @@ struct KeyTypeEvent {
 };
 
 struct MouseMoveEvent {
-	Vec2f position;
+	gpukit::Vec2f position;
 };
 
 struct MouseScrollEvent {
-	Vec2f offset;
+	gpukit::Vec2f offset;
 };
 
 struct MousePressEvent {
@@ -335,7 +335,7 @@ struct MouseReleaseEvent {
 };
 
 struct WindowResizeEvent {
-	Vec2u size;
+	gpukit::Vec2u size;
 };
 
 struct WindowMinimizeEvent {};
@@ -344,24 +344,45 @@ struct WindowCloseEvent {};
 
 namespace event {
 
+using SubscriptionId = uint64_t;
+
 template <typename T> using EventCallbackFunc = std::function<void(const T&)>;
 
-template <typename T> inline auto g_callbacks = std::vector<EventCallbackFunc<T>>();
+template <typename T> struct EventSubscription {
+	SubscriptionId id;
+	EventCallbackFunc<T> callback;
+};
 
-template <typename T> inline void subscribe(const EventCallbackFunc<T>& p_callback) {
-	g_callbacks<T>.push_back(p_callback);
+inline SubscriptionId s_next_subscription_id = 1;
+
+template <typename T> inline auto g_callbacks = std::vector<EventSubscription<T>>();
+
+template <typename T> inline SubscriptionId subscribe(const EventCallbackFunc<T>& p_callback) {
+	const SubscriptionId id = s_next_subscription_id++;
+	g_callbacks<T>.push_back({ id, p_callback });
+	return id;
+}
+
+template <typename T> inline void unsubscribe(SubscriptionId id) {
+	std::erase_if(g_callbacks<T>, [id](const auto& sub) { return sub.id == id; });
 }
 
 template <typename T> inline void unsubscribe() { g_callbacks<T>.clear(); }
 
-template <typename T> inline void pop() { g_callbacks<T>.pop_back(); }
+template <typename T> inline void pop() {
+	if (!g_callbacks<T>.empty()) {
+		g_callbacks<T>.pop_back();
+	}
+}
 
 template <typename T> inline void notify(T p_event) {
-	for (const auto& callback : g_callbacks<T>) {
-		callback(p_event);
+	// Snapshot in case a callback subscribes/unsubscribes during dispatch
+	const auto callbacks = g_callbacks<T>;
+	for (const auto& sub : callbacks) {
+		sub.callback(p_event);
 	}
 }
 
 } //namespace event
 
-} //namespace gl
+} //namespace glsim

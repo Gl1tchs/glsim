@@ -2,7 +2,7 @@
 
 #include "asset/asset_manager.h"
 
-namespace gl {
+namespace glsim {
 
 template <typename T> AssetRegistry<T>& AssetManager::get_registry() {
 	const std::type_index index(typeid(T));
@@ -26,4 +26,4 @@ template <typename T> bool AssetManager::free(const AssetHandle& handle) {
 	return get_registry<T>().erase(handle);
 }
 
-} //namespace gl
+} //namespace glsim

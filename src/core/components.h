@@ -1,10 +1,10 @@
 #pragma once
 
 #include "asset/asset_registry.h"
-#include "glgpu/color.h"
+#include "gpukit/color.h"
 #include "graphics/camera.h"
 
-namespace gl {
+namespace glsim {
 
 // Rendering Components
 
@@ -31,8 +31,21 @@ struct MeshComponent {
 };
 
 struct MaterialComponent {
-	Color base_color;
-	AssetHandle diffuse_tex_id;
+	gpukit::Color base_color = gpukit::COLOR_WHITE;
+	AssetHandle diffuse_tex_id = INVALID_ASSET_HANDLE;
 };
 
-} //namespace gl
+enum class LightType : uint32_t {
+	DIRECTIONAL = 0,
+	POINT = 1,
+};
+
+struct LightComponent {
+	LightType type = LightType::DIRECTIONAL;
+	gpukit::Color color = gpukit::COLOR_WHITE;
+	float intensity = 1.0f;
+	float range = 25.0f;
+	bool enabled = true;
+};
+
+} //namespace glsim

@@ -2,10 +2,10 @@
 
 #include "core/ref_counted.h"
 
-using AssetHandle = gl::RefCounted<int>;
+using AssetHandle = glsim::RefCounted<int>;
 
 TEST_CASE("RefCounted tests", "[RefCounted]") {
-	using namespace gl;
+	using namespace glsim;
 
 	SECTION("Initial Ref Count is 1") {
 		int test_id = 100;

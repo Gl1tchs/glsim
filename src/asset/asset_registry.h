@@ -3,7 +3,7 @@
 #include "core/ref_counted.h"
 #include "core/uid.h"
 
-namespace gl {
+namespace glsim {
 
 // Counted atomic reference for GC system.
 class AssetHandle : public RefCounted<UID> {
@@ -54,15 +54,15 @@ template <typename T> struct AssetRegistry : public IAssetRegistry {
 	void clear() override;
 };
 
-} // namespace gl
+} // namespace glsim
 
 namespace std {
-template <> struct hash<gl::AssetHandle> {
-	size_t operator()(const gl::AssetHandle& handle) const { // Check for null pointer first
+template <> struct hash<glsim::AssetHandle> {
+	size_t operator()(const glsim::AssetHandle& handle) const { // Check for null pointer first
 		if (handle.ref_count() == 0) {
 			return 0;
 		}
-		return std::hash<gl::UID>{}(handle.value());
+		return std::hash<glsim::UID>{}(handle.value());
 	}
 };
 } //namespace std

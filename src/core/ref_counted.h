@@ -1,6 +1,6 @@
 #pragma once
 
-namespace gl {
+namespace glsim {
 
 /**
  * Atomic reference counter implementation that can be copied and moved,
@@ -115,13 +115,11 @@ private:
 	std::atomic_uint32_t* _ref_count;
 };
 
-} //namespace gl
+} //namespace glsim
 
 namespace std {
-template <typename T> struct hash;
-
-template <typename T> struct hash<gl::RefCounted<T>> {
-	size_t operator()(const gl::RefCounted<T>& ref) const { // Check for null pointer first
+template <typename T> struct hash<glsim::RefCounted<T>> {
+	size_t operator()(const glsim::RefCounted<T>& ref) const { // Check for null pointer first
 		if (ref.ref_count() == 0) {
 			return 0;
 		}

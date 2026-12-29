@@ -3,31 +3,29 @@
 #include "graphics/render_graph.h"
 #include "graphics/render_pass.h"
 
-namespace gl {
+namespace glsim {
 
 class FXAAPass : public IRenderPass {
 public:
-	FXAAPass(std::shared_ptr<RenderBackend> backend);
+	FXAAPass();
 	virtual ~FXAAPass();
 
 	void setup(RenderGraph& graph) override;
-	void execute(CommandBuffer cmd, RenderGraph& graph, const RenderQueue& queue) override;
+	void execute(gpukit::CommandBuffer cmd, RenderGraph& graph, const RenderQueue& queue) override;
 
-	void on_resize(RenderGraph& graph, const Vec2u& size) override;
+	void on_resize(RenderGraph& graph, const gpukit::Vec2u& size) override;
 
 private:
 	void _update_descriptor_set(RenderGraph& graph);
 
 private:
-	std::shared_ptr<RenderBackend> _backend;
+	VImageHandle _scene_color_hdr = 0;
+	VImageHandle _final_color_ldr = 0;
 
-	VImageHandle _scene_color_hdr;
-	VImageHandle _final_color_ldr;
-
-	Pipeline _pipeline;
-	Shader _shader;
-	Sampler _sampler;
-	UniformSet _fxaa_set = GL_NULL_HANDLE;
+	gpukit::Pipeline _pipeline = GL_NULL_HANDLE;
+	gpukit::Shader _shader = GL_NULL_HANDLE;
+	gpukit::Sampler _sampler = GL_NULL_HANDLE;
+	gpukit::UniformSet _fxaa_set = GL_NULL_HANDLE;
 };
 
-} //namespace gl
+} //namespace glsim

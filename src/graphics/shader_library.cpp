@@ -2,7 +2,7 @@
 
 #include "shader_bundle.gen.h"
 
-namespace gl::shader_library {
+namespace glsim::shader_library {
 
 std::vector<uint32_t> get_spirv_data(const std::string& path) {
 	BundleFileData shader_data = {};
@@ -28,4 +28,4 @@ std::vector<uint32_t> get_spirv_data(const std::string& path) {
 	return std::vector<uint32_t>(bundle_data, bundle_data + word_count);
 }
 
-} //namespace gl::shader_library
+} //namespace glsim::shader_library

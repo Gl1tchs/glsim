@@ -1,6 +1,6 @@
 #include "core/log.h"
 
-namespace gl {
+namespace glsim {
 
 constexpr const char* VERBOSITY_TO_COLOR[] = {
 	[LOG_LEVEL_TRACE] = "\x1B[1m", // None
@@ -32,4 +32,4 @@ void Logger::log(LogLevel level, const std::string& fmt) {
 			  << "\x1B[0m\n";
 }
 
-} //namespace gl
+} //namespace glsim

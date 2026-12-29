@@ -3,7 +3,7 @@
 #include "core/registry.h"
 #include "core/transform.h"
 
-using namespace gl;
+using namespace glsim;
 
 struct TestComponent1 {
 	int a;
@@ -216,4 +216,36 @@ TEST_CASE("Registry views", "[core]") {
 
 		REQUIRE(it == view3.end());
 	}
+}
+
+struct TrackedComponent {
+	inline static int alive_count = 0;
+
+	TrackedComponent() { ++alive_count; }
+	TrackedComponent(const TrackedComponent&) { ++alive_count; }
+	~TrackedComponent() { --alive_count; }
+};
+
+TEST_CASE("Registry invokes component destructors", "[core]") {
+	TrackedComponent::alive_count = 0;
+	{
+		Registry reg;
+		Entity e1 = reg.spawn();
+		Entity e2 = reg.spawn();
+
+		reg.assign<TrackedComponent>(e1);
+		reg.assign<TrackedComponent>(e2);
+		REQUIRE(TrackedComponent::alive_count == 2);
+
+		reg.remove<TrackedComponent>(e1);
+		REQUIRE(TrackedComponent::alive_count == 1);
+
+		reg.despawn(e2);
+		REQUIRE(TrackedComponent::alive_count == 0);
+
+		Entity e3 = reg.spawn();
+		reg.assign<TrackedComponent>(e3);
+		REQUIRE(TrackedComponent::alive_count == 1);
+	}
+	REQUIRE(TrackedComponent::alive_count == 0);
 }

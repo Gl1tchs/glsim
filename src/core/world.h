@@ -2,7 +2,7 @@
 
 #include "core/registry.h"
 
-namespace gl {
+namespace glsim {
 
 class System;
 
@@ -20,4 +20,4 @@ private:
 	std::vector<std::shared_ptr<System>> _systems;
 };
 
-} //namespace gl
+} //namespace glsim

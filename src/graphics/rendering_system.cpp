@@ -5,91 +5,111 @@
 #include "core/gpu_context.h"
 #include "core/registry.h"
 #include "core/transform.h"
-#include "glgpu/types.h"
+#include "gpukit/types.h"
 #include "graphics/aabb.h"
 #include "graphics/camera.h"
 #include "graphics/passes/display_pass.h"
 #include "graphics/passes/fxaa_pass.h"
+#include "graphics/passes/geometry_pass.h"
+#include "graphics/passes/lighting_pass.h"
+#include "graphics/passes/ssao_pass.h"
 #include "graphics/primitives.h"
 #include "graphics/render_pass.h"
 #include "graphics/renderer.h"
 
-#include "graphics/passes/geometry_pass.h"
-#include "graphics/passes/lighting_pass.h"
-#include "graphics/passes/ssao_pass.h"
-
-namespace gl {
+namespace glsim {
 
 RenderingSystem::RenderingSystem(GpuContext& ctx, std::shared_ptr<Window> window) :
-		_backend(ctx.get_backend()),
-		_window(window),
-		_renderer(std::make_unique<Renderer>(_backend)),
-		_render_graph(_backend) {
-	// Create primitives
-	_primitives.cube = create_cube_mesh(_backend);
-	_primitives.plane = create_plane_mesh(_backend);
-	_primitives.sphere = create_sphere_mesh(_backend);
+		_window(std::move(window)),
+		_renderer(std::make_unique<Renderer>(_window ? _window->get_swapchain_image_count() : 3)) {
+	ctx.select();
 
-	_white_texture = Texture::create(_backend, COLOR_WHITE);
+	// Create primitives
+	_primitives.cube = create_cube_mesh();
+	_primitives.plane = create_plane_mesh();
+	_primitives.sphere = create_sphere_mesh();
+
+	_white_texture = Texture::create(gpukit::COLOR_WHITE);
 
 	// Add render passes
-	_render_graph.add_pass<GeometryPass>(_backend);
-	_render_graph.add_pass<SSAOPass>(_backend);
-	_render_graph.add_pass<LightingPass>(_backend);
-	_render_graph.add_pass<FXAAPass>(_backend);
-	_render_graph.add_pass<DisplayPass>(_backend, _window->get_swapchain_format());
+	_render_graph.add_pass<GeometryPass>();
+	_render_graph.add_pass<SSAOPass>();
+	_render_graph.add_pass<LightingPass>();
+	_render_graph.add_pass<FXAAPass>();
+	if (_window) {
+		_render_graph.add_pass<DisplayPass>(_window->get_swapchain_format());
+	}
 }
 
-RenderingSystem::~RenderingSystem() { _backend->device_wait(); }
+RenderingSystem::~RenderingSystem() {
+	if (_resize_sub_id != 0) {
+		event::unsubscribe<WindowResizeEvent>(_resize_sub_id);
+		_resize_sub_id = 0;
+	}
+	gpukit::device_wait();
+}
 
 void RenderingSystem::on_init(Registry& registry) {
-	event::subscribe<WindowResizeEvent>(
-			[&](const WindowResizeEvent& e) { _window->on_resize(e.size); });
+	if (_window) {
+		_resize_sub_id = event::subscribe<WindowResizeEvent>([this](const WindowResizeEvent& e) {
+			_window->on_resize(e.size);
+			_renderer->on_swapchain_resized(_window->get_swapchain_image_count());
+		});
+	}
 }
 
-void RenderingSystem::on_destroy(Registry& registry) {}
+void RenderingSystem::on_destroy(Registry& registry) {
+	if (_resize_sub_id != 0) {
+		event::unsubscribe<WindowResizeEvent>(_resize_sub_id);
+		_resize_sub_id = 0;
+	}
+}
 
 void RenderingSystem::on_update(Registry& registry, float dt) {
+	if (!_window) {
+		return;
+	}
+
 	// Minimized
-	if (_window->get_size().x == 0 || _window->get_size().y == 0) {
+	const gpukit::Vec2u size = _window->get_size();
+	if (size.x == 0 || size.y == 0) {
 		return;
 	}
 
 	_renderer->wait_for_frame();
 
-	Semaphore wait_sem = _renderer->get_wait_sem();
-	Semaphore signal_sem = _renderer->get_signal_sem();
+	gpukit::Semaphore wait_sem = _renderer->get_wait_sem();
 
-	Image backbuffer = _window->get_target(wait_sem);
+	uint32_t image_index = 0;
+	gpukit::Image backbuffer = _window->get_target(wait_sem, &image_index);
 	if (!backbuffer) {
 		return;
 	}
 
-	//  Resolve Camera
-	const Vec2u size = _window->get_size();
+	// Resolve Camera
 	const auto [cam_view, cam_proj, cam_pos, cam_frustum] =
 			_get_main_camera_data(registry, (float)size.x / size.y);
 
 	// Construct render queue
 	RenderQueue queue = _extract_render_queue(registry, cam_frustum, cam_proj * cam_view);
 	queue.camera_pos = cam_pos;
-	queue.clear_color = Color(0.52, 0.8, 0.92);
+	queue.clear_color = gpukit::Color(0.52f, 0.8f, 0.92f);
 
 	// Compile and execute render graph
 	VImageHandle backbuffer_handle = _render_graph.import_image("Backbuffer", backbuffer);
 
-	_render_graph.compile(_window->get_size());
+	_render_graph.compile(size);
 
-	CommandBuffer cmd = _renderer->begin_frame(backbuffer);
+	gpukit::CommandBuffer cmd = _renderer->begin_frame(backbuffer);
 	{
 		_render_graph.execute(cmd, queue);
 
 		// Transition backbuffer for presentation
-		_render_graph.transition_image(cmd, backbuffer_handle, ImageLayout::PRESENT_SRC);
+		_render_graph.transition_image(cmd, backbuffer_handle, gpukit::ImageLayout::PRESENT_SRC);
 	}
-	_renderer->end_frame();
+	_renderer->end_frame(image_index);
 
-	_window->present(signal_sem);
+	_window->present(_renderer->get_signal_sem(image_index));
 }
 
 RenderingSystem::CameraData RenderingSystem::_get_main_camera_data(
@@ -126,7 +146,7 @@ RenderingSystem::CameraData RenderingSystem::_get_main_camera_data(
 }
 
 RenderQueue RenderingSystem::_extract_render_queue(
-		Registry& registry, const Frustum& frustum, Mat4 viewproj) {
+		Registry& registry, const Frustum& frustum, gpukit::Mat4 viewproj) {
 	RenderQueue queue;
 	queue.viewproj = viewproj;
 
@@ -143,14 +163,14 @@ RenderQueue RenderingSystem::_extract_render_queue(
 		}
 
 		// Culling
-		const Mat4 model = transform->to_mat4();
+		const gpukit::Mat4 model = transform->to_mat4();
 		if (!mesh->aabb.transform(model).is_inside_frustum(frustum)) {
 			continue;
 		}
 
 		// Material Packing
 		// We add the material to the linear list and get its index
-		const uint32_t mat_index = (uint32_t)queue.materials.size();
+		const uint32_t mat_index = static_cast<uint32_t>(queue.materials.size());
 
 		{
 			QueueMaterial q_mat = {};
@@ -182,6 +202,23 @@ RenderQueue RenderingSystem::_extract_render_queue(
 		queue.opaque_batches.push_back({ mesh, std::move(instances) });
 	}
 
+	// Extract active lights
+	for (auto entity : registry.view<Transform, LightComponent>()) {
+		auto [transform, light] = registry.get_many<Transform, LightComponent>(entity);
+		if (!light->enabled) {
+			continue;
+		}
+
+		QueueLight q_light = {};
+		q_light.type = light->type;
+		q_light.position = transform->position;
+		q_light.direction = transform->get_forward();
+		q_light.color = light->color;
+		q_light.intensity = light->intensity;
+		q_light.range = light->range;
+		queue.lights.push_back(q_light);
+	}
+
 	return queue;
 }
 
@@ -198,4 +235,4 @@ std::shared_ptr<StaticMesh> RenderingSystem::_resolve_mesh(PrimitiveType type) {
 	}
 }
 
-} // namespace gl
+} // namespace glsim

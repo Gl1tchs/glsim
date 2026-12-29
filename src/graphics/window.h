@@ -1,15 +1,18 @@
 #pragma once
 
+#include "core/event_system.h"
 #include "core/gpu_context.h"
-#include "glgpu/vector.h"
+#include "gpukit/vector.h"
 
+#ifndef GL_HEADLESS
 #include <SDL2/SDL_video.h>
+#endif
 
-namespace gl {
+namespace glsim {
 
 class Window {
 public:
-	Window(GpuContext& ctx, const Vec2u& size, const char* title);
+	Window(GpuContext& ctx, const gpukit::Vec2u& size, const char* title);
 	~Window();
 
 	bool should_close() const;
@@ -19,28 +22,32 @@ public:
 	/**
 	 * @returns `Image` handle if succeed, `GL_NULL_HANDLE` otherwise
 	 */
-	Image get_target(Semaphore wait_sem);
+	gpukit::Image get_target(gpukit::Semaphore wait_sem, uint32_t* o_image_index = nullptr);
 
-	void present(Semaphore signal_sem);
+	void present(gpukit::Semaphore signal_sem);
 
-	void on_resize(const Vec2u& size);
+	void on_resize(const gpukit::Vec2u& size);
 
-	const Vec2u& get_size() const;
+	const gpukit::Vec2u& get_size() const;
 
-	DataFormat get_swapchain_format() const;
+	gpukit::DataFormat get_swapchain_format() const;
+
+	uint32_t get_swapchain_image_count() const;
 
 private:
-	std::shared_ptr<RenderBackend> _backend;
+	mutable gpukit::Vec2u _size;
 
-	mutable Vec2u _size;
+#ifndef GL_HEADLESS
+	SDL_Window* _window = nullptr;
+#endif
+	gpukit::Swapchain _swapchain = GL_NULL_HANDLE;
 
-	SDL_Window* _window;
-	Swapchain _swapchain;
+	gpukit::CommandQueue _graphics_queue = GL_NULL_HANDLE;
+	gpukit::CommandQueue _present_queue = GL_NULL_HANDLE;
 
-	CommandQueue _graphics_queue;
-	CommandQueue _present_queue;
+	event::SubscriptionId _close_sub_id = 0;
 
 	bool _window_should_close = false;
 };
 
-} //namespace gl
+} //namespace glsim

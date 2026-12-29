@@ -1,17 +1,22 @@
 #include "core/input.h"
 
-namespace gl {
+namespace glsim {
 
+static bool s_initialized = false;
 static std::unordered_map<KeyCode, bool> s_key_press_states = {};
 static std::unordered_map<KeyCode, bool> s_key_release_states = {};
 static std::unordered_map<KeyCode, bool> s_keys_held_states = {};
 
 static std::unordered_map<MouseButton, bool> s_mouse_press_states = {};
 static std::unordered_map<MouseButton, bool> s_mouse_release_states = {};
-static Vec2f mouse_position = Vec2f(0.0f);
-static Vec2f scroll_offset = Vec2f(0.0f);
+static gpukit::Vec2f mouse_position = gpukit::Vec2f(0.0f);
+static gpukit::Vec2f scroll_offset = gpukit::Vec2f(0.0f);
 
 void Input::init() {
+	if (s_initialized) {
+		return;
+	}
+	s_initialized = true;
 	event::subscribe<KeyPressEvent>([&](const KeyPressEvent& event) {
 		s_key_press_states[event.key_code] = true;
 		s_key_release_states[event.key_code] = false;
@@ -102,12 +107,12 @@ bool Input::is_mouse_released(MouseButton button) {
 	return false;
 }
 
-Vec2f Input::get_mouse_position() { return mouse_position; }
+gpukit::Vec2f Input::get_mouse_position() { return mouse_position; }
 
-Vec2f Input::get_scroll_offset() {
-	const Vec2f old_scroll_offset = scroll_offset;
+gpukit::Vec2f Input::get_scroll_offset() {
+	const gpukit::Vec2f old_scroll_offset = scroll_offset;
 	scroll_offset = { 0, 0 };
 	return old_scroll_offset;
 }
 
-} //namespace gl
+} //namespace glsim

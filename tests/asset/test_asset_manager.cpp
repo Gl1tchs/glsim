@@ -2,7 +2,7 @@
 
 #include "asset/asset_manager.h"
 
-using namespace gl;
+using namespace glsim;
 
 struct Mesh {
 	int vertices;

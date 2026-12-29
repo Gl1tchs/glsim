@@ -1,6 +1,6 @@
 #include "core/random.h"
 
-namespace gl {
+namespace glsim {
 
 float random_float(float min, float max) {
 	static std::ptrdiff_t seed = 0;
@@ -16,4 +16,4 @@ int random_int(int min, int max) {
 	return distribution(generator);
 }
 
-} //namespace gl
+} //namespace glsim

@@ -1,21 +1,21 @@
 #pragma once
 
-#include "glgpu/backend.h"
-#include "glgpu/types.h"
+#include "gpukit/device.h"
+#include "gpukit/types.h"
 #include "graphics/render_pass.h"
 
-namespace gl {
+namespace glsim {
 
 typedef size_t VImageHandle;
 
 struct RenderPassImageDef {
-	DataFormat format = DataFormat::UNDEFINED;
-	Vec2u size = Vec2u::zero();
+	gpukit::DataFormat format = gpukit::DataFormat::UNDEFINED;
+	gpukit::Vec2u size = gpukit::Vec2u::zero();
 };
 
 class RenderGraph {
 public:
-	RenderGraph(std::shared_ptr<RenderBackend> backend);
+	RenderGraph();
 	~RenderGraph();
 
 	template <typename T, typename... Args>
@@ -31,18 +31,19 @@ public:
 	 */
 	VImageHandle declare_image(const std::string& name, RenderPassImageDef def = {});
 
-	VImageHandle import_image(const std::string& name, Image physical_handle);
+	VImageHandle import_image(const std::string& name, gpukit::Image physical_handle);
 
 	void set_render_target(VImageHandle handle);
 	void set_sampled(VImageHandle handle);
 	void set_storage_write(VImageHandle handle);
 
-	void compile(const Vec2u& size);
-	void execute(CommandBuffer cmd, const RenderQueue& queue);
+	void compile(const gpukit::Vec2u& size);
+	void execute(gpukit::CommandBuffer cmd, const RenderQueue& queue);
 
-	Image get_image(VImageHandle handle) const;
+	gpukit::Image get_image(VImageHandle handle) const;
 
-	bool transition_image(CommandBuffer cmd, VImageHandle handle, ImageLayout new_layout);
+	bool transition_image(
+			gpukit::CommandBuffer cmd, VImageHandle handle, gpukit::ImageLayout new_layout);
 
 private:
 	size_t _get_or_create_resource_handle(const std::string& name);
@@ -51,18 +52,18 @@ private:
 	struct ResourceNode {
 		std::string name;
 
-		DataFormat format = DataFormat::UNDEFINED;
-		Vec2u size = Vec2u::zero();
-		Image image_handle = GL_NULL_HANDLE;
-		ImageLayout current_layout = ImageLayout::UNDEFINED;
-		ImageUsageFlags current_usage = 0;
+		gpukit::DataFormat format = gpukit::DataFormat::UNDEFINED;
+		gpukit::Vec2u size = gpukit::Vec2u::zero();
+		gpukit::Image image_handle = GL_NULL_HANDLE;
+		gpukit::ImageLayout current_layout = gpukit::ImageLayout::UNDEFINED;
+		gpukit::ImageUsageFlags current_usage = 0;
 
 		bool is_external = false;
 	};
 
 	struct RenderPassImageUsage {
-		ImageUsageFlags usage;
-		ImageLayout layout;
+		gpukit::ImageUsageFlags usage;
+		gpukit::ImageLayout layout;
 	};
 
 	struct PassNode {
@@ -74,9 +75,7 @@ private:
 	std::vector<PassNode> _passes;
 
 	PassNode* _current_setup_pass = nullptr;
-	Vec2u _last_size = Vec2u::zero();
-
-	std::shared_ptr<RenderBackend> _backend;
+	gpukit::Vec2u _last_size = gpukit::Vec2u::zero();
 };
 
-} //namespace gl
+} //namespace glsim
