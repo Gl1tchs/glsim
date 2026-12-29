@@ -247,9 +247,17 @@ void bind_components(py::module_& m) {
 			.def_property("range", &PyLightProxy::get_range, &PyLightProxy::set_range)
 			.def_property("enabled", &PyLightProxy::get_enabled, &PyLightProxy::set_enabled);
 
+	py::native_enum<MotionType>(m, "MotionType", "enum.IntEnum")
+			.value("DYNAMIC", MotionType::DYNAMIC)
+			.value("KINEMATIC", MotionType::KINEMATIC)
+			.value("STATIC", MotionType::STATIC)
+			.finalize();
+
 	py::class_<PyRigidbodyProxy>(m, "Rigidbody")
 			.def(py::init<Registry&, Entity, bool>(), py::arg("registry"), py::arg("entity"),
 					py::arg("should_assign") = false)
+			.def_property("motion_type", &PyRigidbodyProxy::get_motion_type,
+					&PyRigidbodyProxy::set_motion_type)
 			.def_property("mass", &PyRigidbodyProxy::get_mass, &PyRigidbodyProxy::set_mass)
 			.def_property("velocity", &PyRigidbodyProxy::get_velocity,
 					&PyRigidbodyProxy::set_velocity, py::return_value_policy::reference_internal)
@@ -268,19 +276,42 @@ void bind_components(py::module_& m) {
 					&PyRigidbodyProxy::set_restitution)
 			.def_property(
 					"friction", &PyRigidbodyProxy::get_friction, &PyRigidbodyProxy::set_friction)
+			.def_property("gravity_factor", &PyRigidbodyProxy::get_gravity_factor,
+					&PyRigidbodyProxy::set_gravity_factor)
 			.def_property(
 					"is_static", &PyRigidbodyProxy::get_is_static, &PyRigidbodyProxy::set_is_static)
 			.def_property("use_gravity", &PyRigidbodyProxy::get_use_gravity,
 					&PyRigidbodyProxy::set_use_gravity)
+			.def_property("allow_sleeping", &PyRigidbodyProxy::get_allow_sleeping,
+					&PyRigidbodyProxy::set_allow_sleeping)
+			.def_property(
+					"use_ccd", &PyRigidbodyProxy::get_use_ccd, &PyRigidbodyProxy::set_use_ccd)
+			.def_property("lock_position_x", &PyRigidbodyProxy::get_lock_position_x,
+					&PyRigidbodyProxy::set_lock_position_x)
+			.def_property("lock_position_y", &PyRigidbodyProxy::get_lock_position_y,
+					&PyRigidbodyProxy::set_lock_position_y)
+			.def_property("lock_position_z", &PyRigidbodyProxy::get_lock_position_z,
+					&PyRigidbodyProxy::set_lock_position_z)
+			.def_property("lock_rotation_x", &PyRigidbodyProxy::get_lock_rotation_x,
+					&PyRigidbodyProxy::set_lock_rotation_x)
+			.def_property("lock_rotation_y", &PyRigidbodyProxy::get_lock_rotation_y,
+					&PyRigidbodyProxy::set_lock_rotation_y)
+			.def_property("lock_rotation_z", &PyRigidbodyProxy::get_lock_rotation_z,
+					&PyRigidbodyProxy::set_lock_rotation_z)
 			.def("get_inverse_mass", &PyRigidbodyProxy::get_inverse_mass)
 			.def("add_force", &PyRigidbodyProxy::add_force)
+			.def("add_force_at_position", &PyRigidbodyProxy::add_force_at_position)
 			.def("add_impulse", &PyRigidbodyProxy::add_impulse)
-			.def("add_torque", &PyRigidbodyProxy::add_torque);
+			.def("add_impulse_at_position", &PyRigidbodyProxy::add_impulse_at_position)
+			.def("add_torque", &PyRigidbodyProxy::add_torque)
+			.def("add_angular_impulse", &PyRigidbodyProxy::add_angular_impulse);
 
 	py::native_enum<ColliderType>(m, "ColliderType", "enum.IntEnum")
 			.value("SPHERE", ColliderType::SPHERE)
 			.value("BOX", ColliderType::BOX)
 			.value("PLANE", ColliderType::PLANE)
+			.value("CAPSULE", ColliderType::CAPSULE)
+			.value("CYLINDER", ColliderType::CYLINDER)
 			.finalize();
 
 	py::class_<PyColliderProxy>(m, "Collider")
@@ -290,6 +321,8 @@ void bind_components(py::module_& m) {
 			.def_property("offset", &PyColliderProxy::get_offset, &PyColliderProxy::set_offset,
 					py::return_value_policy::reference_internal)
 			.def_property("radius", &PyColliderProxy::get_radius, &PyColliderProxy::set_radius)
+			.def_property("half_height", &PyColliderProxy::get_half_height,
+					&PyColliderProxy::set_half_height)
 			.def_property("half_extents", &PyColliderProxy::get_half_extents,
 					&PyColliderProxy::set_half_extents, py::return_value_policy::reference_internal)
 			.def_property("plane_normal", &PyColliderProxy::get_plane_normal,

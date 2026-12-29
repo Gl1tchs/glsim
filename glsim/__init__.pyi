@@ -20,6 +20,7 @@ from .components import (
     LineBatchComponent as LineBatchComponent,
     MaterialComponent as MaterialComponent,
     MeshComponent as MeshComponent,
+    MotionType as MotionType,
     PrimitiveType as PrimitiveType,
     Rigidbody as Rigidbody,
     RigidbodyComponent as RigidbodyComponent,
@@ -76,7 +77,19 @@ from .math import (
     Vec3u as Vec3u,
     Vec4f as Vec4f,
 )
-from .physics import PhysicsSystem as PhysicsSystem
+from .physics import (
+    INVALID_CONSTRAINT_HANDLE as INVALID_CONSTRAINT_HANDLE,
+    ConeConstraintDesc as ConeConstraintDesc,
+    ConstraintType as ConstraintType,
+    ContactEvent as ContactEvent,
+    DistanceConstraintDesc as DistanceConstraintDesc,
+    FixedConstraintDesc as FixedConstraintDesc,
+    HingeConstraintDesc as HingeConstraintDesc,
+    PhysicsSystem as PhysicsSystem,
+    PointConstraintDesc as PointConstraintDesc,
+    RaycastHit as RaycastHit,
+    SliderConstraintDesc as SliderConstraintDesc,
+)
 from .rendering import (
     GpuContext as GpuContext,
     OrbitCamera as OrbitCamera,
