@@ -24,6 +24,12 @@ public:
 	void on_update(Registry& registry, float dt) override;
 	void on_destroy(Registry& registry) override;
 
+	void set_clear_color(const gpukit::Color& p_color) { _clear_color = p_color; }
+	const gpukit::Color& get_clear_color() const { return _clear_color; }
+
+	void set_ambient_color(const gpukit::Color& p_color) { _ambient_color = p_color; }
+	const gpukit::Color& get_ambient_color() const { return _ambient_color; }
+
 private:
 	struct CameraData {
 		gpukit::Mat4 view;
@@ -47,11 +53,14 @@ private:
 	event::SubscriptionId _resize_sub_id = 0;
 
 	std::shared_ptr<Texture> _white_texture;
+	gpukit::Color _clear_color = gpukit::Color(0.52f, 0.8f, 0.92f);
+	gpukit::Color _ambient_color = gpukit::Color(0.2f, 0.2f, 0.2f, 1.0f);
 
 	struct {
 		std::shared_ptr<StaticMesh> cube;
 		std::shared_ptr<StaticMesh> plane;
 		std::shared_ptr<StaticMesh> sphere;
+		std::shared_ptr<StaticMesh> arrow;
 	} _primitives;
 };
 

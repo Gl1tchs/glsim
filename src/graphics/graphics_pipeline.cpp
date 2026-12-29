@@ -23,6 +23,30 @@ std::shared_ptr<GraphicsPipeline> GraphicsPipeline::create(const GraphicsPipelin
 		return nullptr;
 	}
 
+	const BlendMode resolved_blend = (info.blend_mode != BlendMode::NONE)
+			? info.blend_mode
+			: (info.enable_blend ? BlendMode::ALPHA : BlendMode::NONE);
+
+	gpukit::PipelineColorBlendState blend_state;
+	const int attachment_count = static_cast<int>(info.color_attachments.size());
+
+	if (resolved_blend == BlendMode::ALPHA) {
+		blend_state = gpukit::PipelineColorBlendState::create_blend(attachment_count);
+	} else if (resolved_blend == BlendMode::ADDITIVE) {
+		for (int i = 0; i < attachment_count; ++i) {
+			gpukit::PipelineColorBlendState::Attachment ba;
+			ba.enable_blend = true;
+			ba.src_color_blend_factor = gpukit::BlendFactor::SRC_ALPHA;
+			ba.dst_color_blend_factor = gpukit::BlendFactor::ONE;
+			ba.src_alpha_blend_factor = gpukit::BlendFactor::ONE;
+			ba.dst_alpha_blend_factor = gpukit::BlendFactor::ONE;
+
+			blend_state.attachments.push_back(ba);
+		}
+	} else {
+		blend_state = gpukit::PipelineColorBlendState::create_disabled(attachment_count);
+	}
+
 	const gpukit::GraphicsPipelineCreateInfo create_info = {
 		.shader = shader_res.value(),
 		.primitive = info.primitive,
@@ -37,11 +61,7 @@ std::shared_ptr<GraphicsPipeline> GraphicsPipeline::create(const GraphicsPipelin
 			.depth_compare_operator = gpukit::CompareOperator::LESS,
 			.enable_depth_range = true,
 		},
-		.color_blend_state = info.enable_blend
-				? gpukit::PipelineColorBlendState::create_blend(
-						  static_cast<int>(info.color_attachments.size()))
-				: gpukit::PipelineColorBlendState::create_disabled(
-						  static_cast<int>(info.color_attachments.size())),
+		.color_blend_state = blend_state,
 		.dynamic_state = 0,
 		.render_pass = GL_NULL_HANDLE,
 		.rendering_info = {

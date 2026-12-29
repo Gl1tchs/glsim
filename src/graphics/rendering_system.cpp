@@ -9,6 +9,7 @@
 #include "graphics/passes/fxaa_pass.h"
 #include "graphics/passes/geometry_pass.h"
 #include "graphics/passes/lighting_pass.h"
+#include "graphics/passes/overlay_pass.h"
 #include "graphics/passes/ssao_pass.h"
 #include "graphics/primitives.h"
 
@@ -23,6 +24,7 @@ RenderingSystem::RenderingSystem(GpuContext& ctx, std::shared_ptr<Window> window
 	_primitives.cube = create_cube_mesh();
 	_primitives.plane = create_plane_mesh();
 	_primitives.sphere = create_sphere_mesh(16, 10);
+	_primitives.arrow = create_arrow_mesh(12);
 
 	_white_texture = Texture::create(gpukit::COLOR_WHITE);
 
@@ -30,6 +32,7 @@ RenderingSystem::RenderingSystem(GpuContext& ctx, std::shared_ptr<Window> window
 	_render_graph.add_pass<GeometryPass>();
 	_render_graph.add_pass<SSAOPass>();
 	_render_graph.add_pass<LightingPass>();
+	_render_graph.add_pass<OverlayPass>();
 	_render_graph.add_pass<FXAAPass>();
 	if (_window) {
 		_render_graph.add_pass<DisplayPass>(_window->get_swapchain_format());
@@ -88,7 +91,8 @@ void RenderingSystem::on_update(Registry& registry, float dt) {
 	// Construct render queue
 	RenderQueue queue = _extract_render_queue(registry, cam_frustum, cam_proj * cam_view);
 	queue.camera_pos = cam_pos;
-	queue.clear_color = gpukit::Color(0.52f, 0.8f, 0.92f);
+	queue.clear_color = _clear_color;
+	queue.ambient_color = _ambient_color;
 
 	// Compile and execute render graph
 	VImageHandle backbuffer_handle = _render_graph.import_image("Backbuffer", backbuffer);
@@ -217,6 +221,57 @@ RenderQueue RenderingSystem::_extract_render_queue(
 		});
 	}
 
+	// Extract FieldPlaneComponent overlays
+	for (auto entity : registry.view<FieldPlaneComponent>()) {
+		auto* fp = registry.get<FieldPlaneComponent>(entity);
+		if (!fp || !fp->data || fp->data->empty()) {
+			continue;
+		}
+
+		gpukit::Mat4 model(1.0f);
+		if (Transform* t = registry.get<Transform>(entity)) {
+			model = t->to_mat4();
+		}
+
+		model = model * gpukit::Mat4::scale(gpukit::Vec3f(fp->size.x, fp->size.y, 1.0f));
+
+		QueueFieldPlane q_fp = {};
+		q_fp.transform = model;
+		q_fp.field_buffer_addr = fp->data->field_buffer_address();
+		q_fp.overlay_buffer_addr = fp->data->overlay_buffer_address();
+		q_fp.width = fp->data->width();
+		q_fp.height = fp->data->height();
+		q_fp.colormap = fp->colormap;
+		q_fp.has_overlay = fp->data->has_overlay();
+		q_fp.vmin = fp->vmin;
+		q_fp.vmax = fp->vmax;
+		q_fp.opacity = fp->opacity;
+		q_fp.additive = fp->additive;
+		q_fp.overlay_threshold = fp->overlay_threshold;
+		q_fp.overlay_color = fp->overlay_color;
+		queue.field_planes.push_back(q_fp);
+	}
+
+	// Extract LineBatchComponent overlays
+	for (auto entity : registry.view<LineBatchComponent>()) {
+		auto* lb = registry.get<LineBatchComponent>(entity);
+		if (!lb || !lb->data || lb->data->empty()) {
+			continue;
+		}
+
+		gpukit::Mat4 model(1.0f);
+		if (Transform* t = registry.get<Transform>(entity)) {
+			model = t->to_mat4();
+		}
+
+		QueueLineBatch q_lb = {};
+		q_lb.transform = model;
+		q_lb.vertex_buffer_addr = lb->data->vertex_buffer_address();
+		q_lb.vertex_count = lb->data->vertex_count();
+		q_lb.additive = lb->additive;
+		queue.line_batches.push_back(q_lb);
+	}
+
 	// Extract active lights
 	for (auto entity : registry.view<Transform, LightComponent>()) {
 		auto [transform, light] = registry.get_many<Transform, LightComponent>(entity);
@@ -246,6 +301,8 @@ std::shared_ptr<StaticMesh> RenderingSystem::_resolve_mesh(PrimitiveType type) {
 			return _primitives.plane;
 		case PrimitiveType::SPHERE:
 			return _primitives.sphere;
+		case PrimitiveType::ARROW:
+			return _primitives.arrow;
 		default:
 			return nullptr;
 	}

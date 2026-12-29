@@ -2,8 +2,9 @@
 
 #include <pybind11/pybind11.h>
 
+#include <span>
 #include <string>
-#include <vector>
+#include <string_view>
 
 namespace glsim {
 
@@ -13,7 +14,9 @@ struct Float32ArrayView {
 	py::object owner; // Keeps converted/evaluated Python buffer alive
 	py::buffer_info info;
 
-	const float* data() const { return static_cast<const float*>(info.ptr); }
+	std::span<const float> span() const {
+		return { static_cast<const float*>(info.ptr), static_cast<size_t>(info.size) };
+	}
 };
 
 /**
@@ -22,10 +25,10 @@ struct Float32ArrayView {
  */
 Float32ArrayView as_contiguous_float32(py::object p_obj);
 
-py::object make_float32_array(const std::vector<float>& p_data,
-		const std::vector<py::ssize_t>& p_shape, const std::string& p_backend_opt = "");
+py::object make_float32_array(std::span<const float> p_data, std::span<const py::ssize_t> p_shape,
+		std::string_view p_backend_opt = "");
 
-void set_array_backend(const std::string& p_backend);
+void set_array_backend(std::string_view p_backend);
 std::string get_array_backend();
 
 } // namespace glsim

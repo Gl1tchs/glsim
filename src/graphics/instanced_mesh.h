@@ -3,11 +3,13 @@
 #include "gpukit/device.h"
 #include "gpukit/types.h"
 
+#include <span>
+
 namespace glsim {
 
 /**
  * GPU-backed instanced mesh buffer owning per-instance transform and material
- * storage buffers with device addresses. Accepts flat float32 arrays and packs
+ * storage buffers with device addresses. Accepts flat float32 spans and packs
  * directly into host-visible GPU buffers in a single pass.
  */
 class InstancedMeshData {
@@ -18,18 +20,19 @@ public:
 	InstancedMeshData(const InstancedMeshData&) = delete;
 	InstancedMeshData& operator=(const InstancedMeshData&) = delete;
 
-	void set_positions(const float* xyz, uint32_t count);
-	void set_transforms(const float* mat4x4_col_major, uint32_t count);
-	void set_scales_uniform(float scale);
-	void set_scales_per_instance(const float* scales, uint32_t count);
-	void set_scales_vec3(const float* xyz, uint32_t count);
-	void set_rotations(const float* euler_xyz, uint32_t count);
-	void set_colors_rgba(const float* rgba, uint32_t count);
-	void set_colors_rgb(const float* rgb, uint32_t count);
+	void set_positions(std::span<const float> p_xyz);
+	void set_transforms(std::span<const float> p_mat4x4_col_major);
+	void set_scales_uniform(float p_scale);
+	void set_scales_per_instance(std::span<const float> p_scales);
+	void set_scales_vec3(std::span<const float> p_xyz);
+	void set_rotations(std::span<const float> p_euler_xyz);
+	void set_directions(std::span<const float> p_dir_xyz);
+	void set_colors_rgba(std::span<const float> p_rgba);
+	void set_colors_rgb(std::span<const float> p_rgb);
 
-	void get_positions(float* out_xyz, uint32_t count) const;
+	void get_positions(std::span<float> p_out_xyz) const;
 
-	void reserve(uint32_t capacity);
+	void reserve(uint32_t p_capacity);
 	void clear();
 	void sync_gpu();
 
@@ -49,11 +52,11 @@ private:
 		gpukit::BufferDeviceAddress address = 0;
 	};
 
-	void _ensure_capacity(uint32_t count);
-	void _ensure_default_materials(uint32_t count);
-	void _reallocate_buffer(DeviceBuffer& buffer, uint64_t size);
-	void _free_buffer(DeviceBuffer& buffer);
-	void _pack_transforms(const float* xyz, uint32_t count);
+	void _ensure_capacity(uint32_t p_count);
+	void _ensure_default_materials(uint32_t p_count);
+	void _reallocate_buffer(DeviceBuffer& p_buffer, uint64_t p_size);
+	void _free_buffer(DeviceBuffer& p_buffer);
+	void _pack_transforms(std::span<const float> p_xyz);
 
 private:
 	uint32_t _count = 0;
@@ -62,6 +65,7 @@ private:
 
 	std::vector<float> _scales;
 	std::vector<float> _rotations;
+	std::vector<float> _directions;
 	float _uniform_scale = 1.0f;
 	ScaleMode _scale_mode = ScaleMode::UNIFORM;
 

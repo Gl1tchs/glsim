@@ -377,11 +377,96 @@ public:
 	void set_transforms(py::object p_transforms);
 	void set_scales(py::object p_scales);
 	void set_rotations(py::object p_rotations);
+	void set_directions(py::object p_directions);
 	void set_colors(py::object p_colors);
 	py::object get_positions(const std::string& p_backend = "");
 
 private:
 	InstancedMeshComponent* _get() { return registry->get<InstancedMeshComponent>(entity); }
+
+	Registry* registry;
+	Entity entity;
+};
+
+class PyFieldPlaneProxy {
+public:
+	PyFieldPlaneProxy(Registry& p_registry, Entity p_entity, bool p_should_assign = false) :
+			registry(&p_registry), entity(p_entity) {
+		if (!registry->has<FieldPlaneComponent>(entity)) {
+			if (p_should_assign) {
+				registry->assign<FieldPlaneComponent>(entity);
+			} else {
+				throw std::runtime_error(
+						std::format("Entity with id {} does not own a FieldPlaneComponent",
+								(uint64_t)p_entity));
+			}
+		}
+	}
+
+	gpukit::Vec2f& get_size() { return _get()->size; }
+	void set_size(const gpukit::Vec2f& p_size) { _get()->size = p_size; }
+
+	Colormap get_colormap() { return _get()->colormap; }
+	void set_colormap(Colormap p_cm) { _get()->colormap = p_cm; }
+
+	float get_vmin() { return _get()->vmin; }
+	void set_vmin(float p_v) { _get()->vmin = p_v; }
+
+	float get_vmax() { return _get()->vmax; }
+	void set_vmax(float p_v) { _get()->vmax = p_v; }
+
+	float get_opacity() { return _get()->opacity; }
+	void set_opacity(float p_o) { _get()->opacity = p_o; }
+
+	bool get_additive() { return _get()->additive; }
+	void set_additive(bool p_a) { _get()->additive = p_a; }
+
+	gpukit::Color& get_overlay_color() { return _get()->overlay_color; }
+	void set_overlay_color(const gpukit::Color& p_c) { _get()->overlay_color = p_c; }
+
+	float get_overlay_threshold() { return _get()->overlay_threshold; }
+	void set_overlay_threshold(float p_t) { _get()->overlay_threshold = p_t; }
+
+	uint32_t get_width() { return _get()->data->width(); }
+	uint32_t get_height() { return _get()->data->height(); }
+
+	void set_values(py::object p_values);
+	void set_overlay(py::object p_overlay);
+	void clear_overlay() { _get()->data->clear_overlay(); }
+
+private:
+	FieldPlaneComponent* _get() { return registry->get<FieldPlaneComponent>(entity); }
+
+	Registry* registry;
+	Entity entity;
+};
+
+class PyLineBatchProxy {
+public:
+	PyLineBatchProxy(Registry& p_registry, Entity p_entity, bool p_should_assign = false) :
+			registry(&p_registry), entity(p_entity) {
+		if (!registry->has<LineBatchComponent>(entity)) {
+			if (p_should_assign) {
+				registry->assign<LineBatchComponent>(entity);
+			} else {
+				throw std::runtime_error(std::format(
+						"Entity with id {} does not own a LineBatchComponent", (uint64_t)p_entity));
+			}
+		}
+	}
+
+	bool get_additive() { return _get()->additive; }
+	void set_additive(bool p_a) { _get()->additive = p_a; }
+	uint32_t get_vertex_count() { return _get()->data->vertex_count(); }
+
+	void set_segments(py::object p_segments);
+	void set_polyline(py::object p_points);
+	void set_colors(py::object p_colors);
+	void set_color(const gpukit::Color& p_color) { _get()->data->set_color_uniform(p_color); }
+	void clear() { _get()->data->clear(); }
+
+private:
+	LineBatchComponent* _get() { return registry->get<LineBatchComponent>(entity); }
 
 	Registry* registry;
 	Entity entity;

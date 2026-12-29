@@ -9,9 +9,12 @@ from .components import (
     Collider,
     ColliderComponent,
     ColliderType,
+    Colormap,
+    FieldPlaneComponent,
     InstancedMeshComponent,
     LightComponent,
     LightType,
+    LineBatchComponent,
     MaterialComponent,
     MeshComponent,
     MotionType,
@@ -83,7 +86,7 @@ from .physics import (
     RaycastHit,
     SliderConstraintDesc,
 )
-from .rendering import GpuContext, RenderingSystem, Window
+from .rendering import GpuContext, OrbitCamera, RenderingSystem, Window
 
 __version__ = "0.1.0"
 
@@ -121,6 +124,7 @@ __all__ = [
     "Transform",
     "TransformComponent",
     "PrimitiveType",
+    "Colormap",
     "MeshComponent",
     "MaterialComponent",
     "CameraProjection",
@@ -134,6 +138,8 @@ __all__ = [
     "Collider",
     "ColliderComponent",
     "InstancedMeshComponent",
+    "FieldPlaneComponent",
+    "LineBatchComponent",
     "World",
     "Timer",
     "set_array_backend",
@@ -141,6 +147,7 @@ __all__ = [
     "GpuContext",
     "Window",
     "RenderingSystem",
+    "OrbitCamera",
     "PhysicsSystem",
     "ContactEvent",
     "RaycastHit",

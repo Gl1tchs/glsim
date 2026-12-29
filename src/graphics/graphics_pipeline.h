@@ -5,6 +5,12 @@
 
 namespace glsim {
 
+enum class BlendMode : uint8_t {
+	NONE = 0,
+	ALPHA = 1,
+	ADDITIVE = 2,
+};
+
 struct GraphicsPipelineCreateInfo {
 	std::vector<gpukit::DataFormat> color_attachments;
 	gpukit::DataFormat depth_attachment = gpukit::DataFormat::UNDEFINED;
@@ -12,6 +18,7 @@ struct GraphicsPipelineCreateInfo {
 	gpukit::RenderPrimitive primitive = gpukit::RenderPrimitive::TRIANGLE_LIST;
 
 	bool enable_blend = false;
+	BlendMode blend_mode = BlendMode::NONE;
 	bool enable_depth_testing = true;
 	bool enable_depth_write = true;
 

@@ -20,18 +20,22 @@ Texture::~Texture() {
 std::shared_ptr<Texture> Texture::create(
 		const gpukit::Color& color, const gpukit::Vec2u& size, TextureSamplerOptions sampler) {
 	const uint32_t packed = color.as_uint();
+
 	// Convert RRGGBBAA to RGBA byte order for R8G8B8A8_UNORM
-	const uint8_t rgba[4] = {
+	const std::array<uint8_t, 4> rgba = {
 		static_cast<uint8_t>((packed >> 24) & 0xFF),
 		static_cast<uint8_t>((packed >> 16) & 0xFF),
 		static_cast<uint8_t>((packed >> 8) & 0xFF),
 		static_cast<uint8_t>(packed & 0xFF),
 	};
+
 	const size_t pixel_count = static_cast<size_t>(size.x) * size.y;
 	std::vector<uint8_t> pixels(pixel_count * 4);
+
 	for (size_t i = 0; i < pixel_count; ++i) {
-		std::memcpy(&pixels[i * 4], rgba, 4);
+		std::ranges::copy(rgba, pixels.begin() + static_cast<std::ptrdiff_t>(i * 4));
 	}
+
 	return Texture::create(gpukit::DataFormat::R8G8B8A8_UNORM, size, pixels.data(), sampler);
 }
 

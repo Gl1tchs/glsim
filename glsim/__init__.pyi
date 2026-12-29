@@ -12,9 +12,12 @@ from .components import (
     Collider as Collider,
     ColliderComponent as ColliderComponent,
     ColliderType as ColliderType,
+    Colormap as Colormap,
+    FieldPlaneComponent as FieldPlaneComponent,
     InstancedMeshComponent as InstancedMeshComponent,
     LightComponent as LightComponent,
     LightType as LightType,
+    LineBatchComponent as LineBatchComponent,
     MaterialComponent as MaterialComponent,
     MeshComponent as MeshComponent,
     MotionType as MotionType,
@@ -89,6 +92,7 @@ from .physics import (
 )
 from .rendering import (
     GpuContext as GpuContext,
+    OrbitCamera as OrbitCamera,
     RenderingSystem as RenderingSystem,
     Window as Window,
 )

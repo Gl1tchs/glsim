@@ -196,3 +196,68 @@ class TestScene(unittest.TestCase):
             self.assertAlmostEqual(float(got_masses[0]), 3.5, places=4)
         finally:
             set_array_backend("auto")
+
+    def test_field_plane_lines_and_orbit_camera(self) -> None:
+        try:
+            import mlx.core as xp
+        except ImportError:
+            import numpy as xp
+
+        from glsim.components import (
+            CameraComponent,
+            Colormap,
+            FieldPlaneComponent,
+            InstancedMeshComponent,
+            LineBatchComponent,
+            PrimitiveType,
+        )
+        from glsim.math import Color, Vec2f
+        from glsim.rendering import GpuContext, OrbitCamera
+
+        gpu = GpuContext()
+        gpu.select()
+
+        world = World()
+
+        # FieldPlaneComponent
+        fp_ent = world.spawn()
+        fp = world.add_component(fp_ent, FieldPlaneComponent)
+        fp.size = Vec2f(16.0, 9.0)
+        fp.colormap = Colormap.INFERNO
+        fp.vmin = -1.0
+        fp.vmax = 1.0
+        fp.additive = True
+        fp.set_values(xp.zeros((32, 48), dtype=xp.float32))
+        fp.set_overlay(xp.ones((32, 48), dtype=xp.float32))
+        self.assertEqual(fp.width, 48)
+        self.assertEqual(fp.height, 32)
+        fp.clear_overlay()
+
+        # LineBatchComponent
+        lb_ent = world.spawn()
+        lb = world.add_component(lb_ent, LineBatchComponent)
+        lb.additive = True
+        lb.set_polyline(xp.array([[0, 0, 0], [1, 0, 0], [2, 1, 0]], dtype=xp.float32))
+        self.assertEqual(lb.vertex_count, 4)
+        lb.set_color(Color(0.2, 0.9, 1.0, 1.0))
+        lb.set_segments(xp.zeros((6, 3), dtype=xp.float32))
+        self.assertEqual(lb.vertex_count, 6)
+
+        # Arrow primitive + set_directions
+        arrow_ent = world.spawn()
+        arrows = world.add_component(arrow_ent, InstancedMeshComponent)
+        arrows.primitive_type = PrimitiveType.ARROW
+        arrows.set_directions(xp.array([[1, 0, 0], [0, 1, 0]], dtype=xp.float32))
+        arrows.set_positions(xp.array([[0, 0, 0], [1, 1, 0]], dtype=xp.float32))
+        self.assertEqual(arrows.count, 2)
+
+        # OrbitCamera
+        cam_ent = world.spawn()
+        cam_t = world.add_component(cam_ent, TransformComponent)
+        cam_c = world.add_component(cam_ent, CameraComponent)
+        orbit = OrbitCamera(cam_t, cam_c, distance=15.0, yaw=0.0, pitch=0.0)
+        self.assertAlmostEqual(cam_t.position.z, 15.0, places=4)
+        orbit.reset(distance=10.0)
+        self.assertAlmostEqual(cam_t.position.z, 10.0, places=4)
+
+        world.clear()

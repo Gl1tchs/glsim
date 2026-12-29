@@ -5,6 +5,7 @@
 #include <pybind11/native_enum.h>
 #include <pybind11/operators.h>
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -18,7 +19,8 @@ void PyInstancedMeshProxy::set_positions(py::object p_positions) {
 	if (view.info.ndim != 2 || view.info.shape[1] != 3) {
 		throw py::value_error("positions must have shape (N, 3)");
 	}
-	_get()->data->set_positions(view.data(), static_cast<uint32_t>(view.info.shape[0]));
+
+	_get()->data->set_positions(view.span());
 }
 
 void PyInstancedMeshProxy::set_transforms(py::object p_transforms) {
@@ -26,7 +28,8 @@ void PyInstancedMeshProxy::set_transforms(py::object p_transforms) {
 	if (view.info.ndim != 3 || view.info.shape[1] != 4 || view.info.shape[2] != 4) {
 		throw py::value_error("transforms must have shape (N, 4, 4)");
 	}
-	_get()->data->set_transforms(view.data(), static_cast<uint32_t>(view.info.shape[0]));
+
+	_get()->data->set_transforms(view.span());
 }
 
 void PyInstancedMeshProxy::set_scales(py::object p_scales) {
@@ -34,12 +37,12 @@ void PyInstancedMeshProxy::set_scales(py::object p_scales) {
 		_get()->data->set_scales_uniform(p_scales.cast<float>());
 		return;
 	}
+
 	auto view = as_contiguous_float32(std::move(p_scales));
 	if (view.info.ndim == 1) {
-		_get()->data->set_scales_per_instance(
-				view.data(), static_cast<uint32_t>(view.info.shape[0]));
+		_get()->data->set_scales_per_instance(view.span());
 	} else if (view.info.ndim == 2 && view.info.shape[1] == 3) {
-		_get()->data->set_scales_vec3(view.data(), static_cast<uint32_t>(view.info.shape[0]));
+		_get()->data->set_scales_vec3(view.span());
 	} else {
 		throw py::value_error("scales must be a float, shape (N,), or shape (N, 3)");
 	}
@@ -47,22 +50,25 @@ void PyInstancedMeshProxy::set_scales(py::object p_scales) {
 
 void PyInstancedMeshProxy::set_rotations(py::object p_rotations) {
 	if (!p_rotations || p_rotations.is_none()) {
-		_get()->data->set_rotations(nullptr, 0);
+		_get()->data->set_rotations({});
 		return;
 	}
+
 	auto view = as_contiguous_float32(std::move(p_rotations));
 	if (view.info.ndim != 2 || view.info.shape[1] != 3) {
 		throw py::value_error("rotations must have shape (N, 3)");
 	}
-	_get()->data->set_rotations(view.data(), static_cast<uint32_t>(view.info.shape[0]));
+
+	_get()->data->set_rotations(view.span());
 }
 
 void PyInstancedMeshProxy::set_colors(py::object p_colors) {
 	auto view = as_contiguous_float32(std::move(p_colors));
+
 	if (view.info.ndim == 2 && view.info.shape[1] == 4) {
-		_get()->data->set_colors_rgba(view.data(), static_cast<uint32_t>(view.info.shape[0]));
+		_get()->data->set_colors_rgba(view.span());
 	} else if (view.info.ndim == 2 && view.info.shape[1] == 3) {
-		_get()->data->set_colors_rgb(view.data(), static_cast<uint32_t>(view.info.shape[0]));
+		_get()->data->set_colors_rgb(view.span());
 	} else {
 		throw py::value_error("colors must have shape (N, 4) or (N, 3)");
 	}
@@ -71,8 +77,83 @@ void PyInstancedMeshProxy::set_colors(py::object p_colors) {
 py::object PyInstancedMeshProxy::get_positions(const std::string& p_backend) {
 	const uint32_t n = _get()->data->count();
 	std::vector<float> buf(static_cast<size_t>(n) * 3, 0.0f);
-	_get()->data->get_positions(buf.data(), n);
-	return make_float32_array(buf, { static_cast<py::ssize_t>(n), 3 }, p_backend);
+
+	_get()->data->get_positions(buf);
+
+	const std::array<py::ssize_t, 2> shape = { static_cast<py::ssize_t>(n), 3 };
+
+	return make_float32_array(buf, shape, p_backend);
+}
+
+void PyInstancedMeshProxy::set_directions(py::object p_directions) {
+	if (!p_directions || p_directions.is_none()) {
+		_get()->data->set_directions({});
+		return;
+	}
+
+	auto view = as_contiguous_float32(std::move(p_directions));
+	if (view.info.ndim != 2 || view.info.shape[1] != 3) {
+		throw py::value_error("directions must have shape (N, 3)");
+	}
+
+	_get()->data->set_directions(view.span());
+}
+
+void PyFieldPlaneProxy::set_values(py::object p_values) {
+	auto view = as_contiguous_float32(std::move(p_values));
+	if (view.info.ndim != 2) {
+		throw py::value_error("field values must have shape (H, W)");
+	}
+
+	_get()->data->set_values(view.span(), static_cast<uint32_t>(view.info.shape[1]),
+			static_cast<uint32_t>(view.info.shape[0]));
+}
+
+void PyFieldPlaneProxy::set_overlay(py::object p_overlay) {
+	if (!p_overlay || p_overlay.is_none()) {
+		_get()->data->clear_overlay();
+		return;
+	}
+
+	auto view = as_contiguous_float32(std::move(p_overlay));
+	if (view.info.ndim != 2) {
+		throw py::value_error("field overlay must have shape (H, W)");
+	}
+
+	_get()->data->set_overlay(view.span(), static_cast<uint32_t>(view.info.shape[1]),
+			static_cast<uint32_t>(view.info.shape[0]));
+}
+
+void PyLineBatchProxy::set_segments(py::object p_segments) {
+	auto view = as_contiguous_float32(std::move(p_segments));
+
+	if ((view.info.ndim == 2 && view.info.shape[1] == 3) ||
+			(view.info.ndim == 3 && view.info.shape[1] == 2 && view.info.shape[2] == 3)) {
+		_get()->data->set_segments(view.span());
+	} else {
+		throw py::value_error("segments must have shape (N, 3) or (M, 2, 3)");
+	}
+}
+
+void PyLineBatchProxy::set_polyline(py::object p_points) {
+	auto view = as_contiguous_float32(std::move(p_points));
+	if (view.info.ndim != 2 || view.info.shape[1] != 3) {
+		throw py::value_error("polyline points must have shape (N, 3)");
+	}
+
+	_get()->data->set_polyline(view.span());
+}
+
+void PyLineBatchProxy::set_colors(py::object p_colors) {
+	auto view = as_contiguous_float32(std::move(p_colors));
+
+	if (view.info.ndim == 2 && view.info.shape[1] == 4) {
+		_get()->data->set_colors_rgba(view.span());
+	} else if (view.info.ndim == 2 && view.info.shape[1] == 3) {
+		_get()->data->set_colors_rgb(view.span());
+	} else {
+		throw py::value_error("line colors must have shape (N, 4) or (N, 3)");
+	}
 }
 
 void bind_components(py::module_& m) {
@@ -104,7 +185,17 @@ void bind_components(py::module_& m) {
 			.value("CUBE", PrimitiveType::CUBE)
 			.value("PLANE", PrimitiveType::PLANE)
 			.value("SPHERE", PrimitiveType::SPHERE)
+			.value("ARROW", PrimitiveType::ARROW)
 			.export_values()
+			.finalize();
+
+	py::native_enum<Colormap>(m, "Colormap", "enum.IntEnum")
+			.value("RDBU", Colormap::RDBU)
+			.value("INFERNO", Colormap::INFERNO)
+			.value("VIRIDIS", Colormap::VIRIDIS)
+			.value("MAGMA", Colormap::MAGMA)
+			.value("CYAN_HOT", Colormap::CYAN_HOT)
+			.value("GRAYSCALE", Colormap::GRAYSCALE)
 			.finalize();
 
 	py::class_<PyMeshProxy>(m, "MeshComponent")
@@ -257,7 +348,44 @@ void bind_components(py::module_& m) {
 			.def("set_transforms", &PyInstancedMeshProxy::set_transforms, py::arg("transforms"))
 			.def("set_scales", &PyInstancedMeshProxy::set_scales, py::arg("scales"))
 			.def("set_rotations", &PyInstancedMeshProxy::set_rotations, py::arg("rotations"))
+			.def("set_directions", &PyInstancedMeshProxy::set_directions, py::arg("directions"))
 			.def("set_colors", &PyInstancedMeshProxy::set_colors, py::arg("colors"));
+
+	py::class_<PyFieldPlaneProxy>(m, "FieldPlaneComponent")
+			.def(py::init<Registry&, Entity, bool>(), py::arg("registry"), py::arg("entity"),
+					py::arg("should_assign") = false)
+			.def_property("size", &PyFieldPlaneProxy::get_size, &PyFieldPlaneProxy::set_size,
+					py::return_value_policy::reference_internal)
+			.def_property(
+					"colormap", &PyFieldPlaneProxy::get_colormap, &PyFieldPlaneProxy::set_colormap)
+			.def_property("vmin", &PyFieldPlaneProxy::get_vmin, &PyFieldPlaneProxy::set_vmin)
+			.def_property("vmax", &PyFieldPlaneProxy::get_vmax, &PyFieldPlaneProxy::set_vmax)
+			.def_property(
+					"opacity", &PyFieldPlaneProxy::get_opacity, &PyFieldPlaneProxy::set_opacity)
+			.def_property(
+					"additive", &PyFieldPlaneProxy::get_additive, &PyFieldPlaneProxy::set_additive)
+			.def_property("overlay_color", &PyFieldPlaneProxy::get_overlay_color,
+					&PyFieldPlaneProxy::set_overlay_color,
+					py::return_value_policy::reference_internal)
+			.def_property("overlay_threshold", &PyFieldPlaneProxy::get_overlay_threshold,
+					&PyFieldPlaneProxy::set_overlay_threshold)
+			.def_property_readonly("width", &PyFieldPlaneProxy::get_width)
+			.def_property_readonly("height", &PyFieldPlaneProxy::get_height)
+			.def("set_values", &PyFieldPlaneProxy::set_values, py::arg("values"))
+			.def("set_overlay", &PyFieldPlaneProxy::set_overlay, py::arg("overlay"))
+			.def("clear_overlay", &PyFieldPlaneProxy::clear_overlay);
+
+	py::class_<PyLineBatchProxy>(m, "LineBatchComponent")
+			.def(py::init<Registry&, Entity, bool>(), py::arg("registry"), py::arg("entity"),
+					py::arg("should_assign") = false)
+			.def_property(
+					"additive", &PyLineBatchProxy::get_additive, &PyLineBatchProxy::set_additive)
+			.def_property_readonly("vertex_count", &PyLineBatchProxy::get_vertex_count)
+			.def("set_segments", &PyLineBatchProxy::set_segments, py::arg("segments"))
+			.def("set_polyline", &PyLineBatchProxy::set_polyline, py::arg("points"))
+			.def("set_colors", &PyLineBatchProxy::set_colors, py::arg("colors"))
+			.def("set_color", &PyLineBatchProxy::set_color, py::arg("color"))
+			.def("clear", &PyLineBatchProxy::clear);
 }
 
 } // namespace glsim
