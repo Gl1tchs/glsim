@@ -23,5 +23,5 @@ cmake --build --preset build-debug
 
 ```bash
 export PYTHONPATH=$PYTHONPATH:/path/to/glsim # for debug builds
-python tests/test_all.py
+python3 glsim/tests/test_all.py
 ```

@@ -2,7 +2,7 @@
 
 #include "core/event_system.h"
 
-namespace gl {
+namespace glsim {
 
 class Input {
 public:
@@ -18,9 +18,9 @@ public:
 
 	static bool is_mouse_released(MouseButton button);
 
-	static Vec2f get_mouse_position();
+	static gpukit::Vec2f get_mouse_position();
 
-	static Vec2f get_scroll_offset();
+	static gpukit::Vec2f get_scroll_offset();
 };
 
-} //namespace gl
+} //namespace glsim

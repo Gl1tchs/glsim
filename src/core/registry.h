@@ -2,10 +2,8 @@
 
 #include "asset/asset_manager.h"
 
-namespace gl {
+namespace glsim {
 
-// TODO: dynamically allocate
-inline constexpr uint32_t MAX_ENTITIES = 1000;
 inline constexpr uint32_t MAX_COMPONENTS = 32;
 
 // first 32 bits is index and last 32 bits are version
@@ -27,7 +25,7 @@ constexpr inline Entity create_entity_id(uint32_t index, uint32_t version) {
 constexpr inline uint32_t get_entity_index(Entity entity) { return entity >> 32; }
 
 constexpr inline uint32_t get_entity_version(Entity entity) {
-	// this conversation will loose the top 32 bits
+	// this conversion will lose the top 32 bits
 	return (uint32_t)entity;
 }
 
@@ -44,28 +42,43 @@ template <class T> inline uint32_t get_component_id() {
 inline constexpr Entity INVALID_ENTITY_ID = create_entity_id(UINT32_MAX, 0);
 
 /**
- * Paged component pool for blazingly fast lookups
+ * Paged component pool for fast lookups with proper non-trivial lifecycle support
  */
 class ComponentPool {
 public:
-	typedef std::function<void()> DeletorFunc;
+	using DestructorFn = void (*)(void*);
+	using CopyConstructFn = void (*)(void*, const void*);
 
 	static constexpr size_t PAGE_SIZE = 1024;
 
-	ComponentPool(size_t element_size);
+	ComponentPool(size_t element_size, DestructorFn destructor = nullptr,
+			CopyConstructFn copy_construct = nullptr);
 	~ComponentPool();
 
 	ComponentPool(const ComponentPool& other);
+	ComponentPool& operator=(const ComponentPool&) = delete;
 
 	size_t get_size() const;
 
 	void* get(size_t idx);
+	const void* get(size_t idx) const;
+
+	void destroy(size_t idx);
 
 	template <std::default_initializable T> T* add(uint32_t idx);
 
+	template <typename T> static std::shared_ptr<ComponentPool> create();
+
 private:
-	std::vector<std::unique_ptr<uint8_t[]>> _pages;
+	struct Page {
+		std::unique_ptr<uint8_t[]> data;
+		std::bitset<PAGE_SIZE> occupied;
+	};
+
+	std::vector<Page> _pages;
 	size_t _element_size = 0;
+	DestructorFn _destructor = nullptr;
+	CopyConstructFn _copy_construct = nullptr;
 };
 
 template <typename... TComponents> class SceneView {
@@ -121,9 +134,9 @@ public:
 	Entity spawn();
 
 	/**
-	 * Find out wether the entity is valid or not
+	 * Find out whether the entity is valid or not
 	 */
-	bool is_valid(Entity entity);
+	bool is_valid(Entity entity) const;
 
 	/**
 	 * Removes entity from the scene and increments
@@ -133,13 +146,12 @@ public:
 
 	/**
 	 * Sets component mask of the component_id
-	 *
 	 */
 	bool assign_id(Entity entity, uint32_t component_id);
 
 	bool remove(Entity entity, uint32_t component_id);
 
-	bool has(Entity entity, uint32_t component_id);
+	bool has(Entity entity, uint32_t component_id) const;
 
 	/**
 	 * Assigns specified component to the entity
@@ -172,9 +184,9 @@ public:
 	template <typename... TComponents> std::tuple<TComponents*...> get_many(Entity entity);
 
 	/**
-	 * Find out wether an entity has the specified components
+	 * Find out whether an entity has the specified components
 	 */
-	template <typename... TComponents> bool has(Entity entity);
+	template <typename... TComponents> bool has(Entity entity) const;
 
 	/**
 	 * Get entities with specified components,
@@ -188,12 +200,12 @@ public:
 private:
 	uint32_t _entity_counter = 0;
 	EntityContainer _entities;
-	std::queue<Entity> _free_indices;
+	std::queue<uint32_t> _free_indices;
 	std::vector<std::shared_ptr<ComponentPool>> _component_pools;
 
 	AssetManager _asset_manager;
 };
 
-} //namespace gl
+} //namespace glsim
 
 #include "core/registry.inl"

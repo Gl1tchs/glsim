@@ -1,9 +1,9 @@
 #pragma once
 
-namespace gl {
+namespace glsim {
 
 float random_float(float min, float max);
 
 int random_int(int min, int max);
 
-} //namespace gl
+} //namespace glsim

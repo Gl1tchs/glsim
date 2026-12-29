@@ -1,6 +1,6 @@
 #pragma once
 
-namespace gl {
+namespace glsim {
 
 enum LogLevel : uint8_t {
 	LOG_LEVEL_TRACE = 0,
@@ -15,10 +15,10 @@ public:
 	static void log(LogLevel level, const std::string& fmt);
 };
 
-#define GL_LOG_TRACE(...) Logger::log(LOG_LEVEL_TRACE, std::format(__VA_ARGS__))
-#define GL_LOG_INFO(...) Logger::log(LOG_LEVEL_INFO, std::format(__VA_ARGS__))
-#define GL_LOG_WARNING(...) Logger::log(LOG_LEVEL_WARNING, std::format(__VA_ARGS__))
-#define GL_LOG_ERROR(...) Logger::log(LOG_LEVEL_ERROR, std::format(__VA_ARGS__))
-#define GL_LOG_FATAL(...) Logger::log(LOG_LEVEL_FATAL, std::format(__VA_ARGS__))
+#define GL_LOG_TRACE(...) glsim::Logger::log(glsim::LOG_LEVEL_TRACE, std::format(__VA_ARGS__))
+#define GL_LOG_INFO(...) glsim::Logger::log(glsim::LOG_LEVEL_INFO, std::format(__VA_ARGS__))
+#define GL_LOG_WARNING(...) glsim::Logger::log(glsim::LOG_LEVEL_WARNING, std::format(__VA_ARGS__))
+#define GL_LOG_ERROR(...) glsim::Logger::log(glsim::LOG_LEVEL_ERROR, std::format(__VA_ARGS__))
+#define GL_LOG_FATAL(...) glsim::Logger::log(glsim::LOG_LEVEL_FATAL, std::format(__VA_ARGS__))
 
-} //namespace gl
+} //namespace glsim

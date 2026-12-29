@@ -1,6 +1,6 @@
 #include "core/uid.h"
 
-namespace gl {
+namespace glsim {
 
 static uint64_t s_counter = 0;
 
@@ -30,4 +30,4 @@ UID& UID::operator=(uint64_t&& other) {
 	return *this;
 }
 
-} //namespace gl
+} //namespace glsim

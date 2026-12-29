@@ -1,21 +1,18 @@
 #pragma once
 
 #include "core/components.h"
+#include "core/event_system.h"
 #include "core/gpu_context.h"
 #include "core/system.h"
-#include "glgpu/backend.h"
-#include "glgpu/matrix.h"
-#include "glgpu/types.h"
+#include "gpukit/device.h"
+#include "gpukit/matrix.h"
+#include "gpukit/types.h"
 #include "graphics/render_graph.h"
 #include "graphics/render_pass.h"
 #include "graphics/renderer.h"
 #include "graphics/window.h"
 
-#ifndef GL_HEADLESS
-#include <SDL2/SDL.h>
-#endif
-
-namespace gl {
+namespace glsim {
 
 constexpr size_t MAX_INSTANCES = 1000;
 
@@ -30,25 +27,25 @@ public:
 
 private:
 	struct CameraData {
-		Mat4 view;
-		Mat4 proj;
-		Vec3f pos;
+		gpukit::Mat4 view;
+		gpukit::Mat4 proj;
+		gpukit::Vec3f pos;
 		Frustum frustum;
 	};
 
 	CameraData _get_main_camera_data(Registry& registry, float aspect_ratio);
 
-	RenderQueue _extract_render_queue(Registry& registry, const Frustum& frustum, Mat4 viewproj);
+	RenderQueue _extract_render_queue(
+			Registry& registry, const Frustum& frustum, gpukit::Mat4 viewproj);
 
 	std::shared_ptr<StaticMesh> _resolve_mesh(PrimitiveType type);
 
 private:
-	std::shared_ptr<RenderBackend> _backend;
 	std::shared_ptr<Window> _window;
 	std::unique_ptr<Renderer> _renderer;
 
 	RenderGraph _render_graph;
-	DataFormat _swapchain_format;
+	event::SubscriptionId _resize_sub_id = 0;
 
 	std::shared_ptr<Texture> _white_texture;
 
@@ -59,4 +56,4 @@ private:
 	} _primitives;
 };
 
-} //namespace gl
+} //namespace glsim

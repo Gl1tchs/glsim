@@ -1,93 +1,93 @@
 #include "graphics/passes/geometry_pass.h"
 
 #include "core/log.h"
-#include "glgpu/color.h"
-#include "glgpu/types.h"
+#include "gpukit/color.h"
+#include "gpukit/types.h"
 #include "graphics/rendering_system.h"
 
-namespace gl {
+namespace glsim {
 
 struct PushConstants {
-	BufferDeviceAddress vertex_buffer_addr;
-	BufferDeviceAddress scene_buffer_addr;
-	BufferDeviceAddress instance_buffer_addr;
-	BufferDeviceAddress material_buffer_addr;
+	gpukit::BufferDeviceAddress vertex_buffer_addr;
+	gpukit::BufferDeviceAddress scene_buffer_addr;
+	gpukit::BufferDeviceAddress instance_buffer_addr;
+	gpukit::BufferDeviceAddress material_buffer_addr;
 	uint32_t base_instance_offset;
 };
 
 struct SceneData {
-	Mat4 viewproj;
+	gpukit::Mat4 viewproj;
 };
 
 struct MaterialData {
-	Color base_color;
+	gpukit::Color base_color;
 	uint32_t diffuse_tex_id;
 	uint32_t _padding[3];
 };
 
 struct InstanceData {
-	Mat4 transform;
+	gpukit::Mat4 transform;
 	uint32_t material_id;
 	uint32_t padding[3];
 };
 
-GeometryPass::GeometryPass(std::shared_ptr<RenderBackend> backend) : _backend(backend) {
+GeometryPass::GeometryPass() {
 	// Init pipeline
 	const GraphicsPipelineCreateInfo create_info = {
-        .color_attachments = { 
-            DataFormat::R16G16B16A16_SFLOAT,    // g_position
-            DataFormat::R16G16B16A16_SFLOAT,    // g_normal
-            DataFormat::R8G8B8A8_UNORM,         // g_albedo
-        },
-        .depth_attachment = DataFormat::D32_SFLOAT, // g_depth
-        .enable_depth_testing = true,
-        .vertex_shader = "geometry/opaque_geometry.vert.spv",
-        .fragment_shader = "geometry/opaque_geometry.frag.spv",
-    };
-	_pipeline = GraphicsPipeline::create(_backend, create_info);
+		.color_attachments = {
+			gpukit::DataFormat::R16G16B16A16_SFLOAT, // g_position
+			gpukit::DataFormat::R16G16B16A16_SFLOAT, // g_normal
+			gpukit::DataFormat::R8G8B8A8_UNORM, // g_albedo
+		},
+		.depth_attachment = gpukit::DataFormat::D32_SFLOAT, // g_depth
+		.enable_depth_testing = true,
+		.vertex_shader = "geometry/opaque_geometry.vert.spv",
+		.fragment_shader = "geometry/opaque_geometry.frag.spv",
+	};
+	_pipeline = GraphicsPipeline::create(create_info);
 
 	// Init scene buffer
-	_scene_buffer =
-			_backend->buffer_create(sizeof(SceneData),
-							BUFFER_USAGE_STORAGE_BUFFER_BIT | BUFFER_USAGE_TRANSFER_DST_BIT |
-									BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
-							MemoryAllocationType::CPU)
-					.value();
-	_scene_buffer_addr = _backend->buffer_get_device_address(_scene_buffer).value();
+	_scene_buffer = gpukit::buffer_create(sizeof(SceneData),
+			gpukit::BUFFER_USAGE_STORAGE_BUFFER_BIT | gpukit::BUFFER_USAGE_TRANSFER_DST_BIT |
+					gpukit::BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
+			gpukit::MemoryAllocationType::CPU)
+							.value();
+	_scene_buffer_addr = gpukit::buffer_get_device_address(_scene_buffer).value();
 
 	// Init instance buffer
-	_instance_buffer = _backend->buffer_create(sizeof(InstanceData) * MAX_INSTANCES,
-									   BUFFER_USAGE_STORAGE_BUFFER_BIT |
-											   BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
-									   MemoryAllocationType::CPU)
+	_instance_buffer = gpukit::buffer_create(sizeof(InstanceData) * MAX_INSTANCES,
+			gpukit::BUFFER_USAGE_STORAGE_BUFFER_BIT |
+					gpukit::BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
+			gpukit::MemoryAllocationType::CPU)
 							   .value();
-	_instance_buffer_addr = _backend->buffer_get_device_address(_instance_buffer).value();
+	_instance_buffer_addr = gpukit::buffer_get_device_address(_instance_buffer).value();
 
 	// Init material buffer
-	_material_buffer = _backend->buffer_create(sizeof(MaterialData) * MAX_INSTANCES,
-									   BUFFER_USAGE_STORAGE_BUFFER_BIT |
-											   BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
-									   MemoryAllocationType::CPU)
+	_material_buffer = gpukit::buffer_create(sizeof(MaterialData) * MAX_INSTANCES,
+			gpukit::BUFFER_USAGE_STORAGE_BUFFER_BIT |
+					gpukit::BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
+			gpukit::MemoryAllocationType::CPU)
 							   .value();
-	_material_buffer_addr = _backend->buffer_get_device_address(_material_buffer).value();
+	_material_buffer_addr = gpukit::buffer_get_device_address(_material_buffer).value();
 
 	// Allocate texture uniforms
 	_bindless_textures =
-			_backend->uniform_set_create_bindless(_pipeline->shader, 0, 0, MAX_INSTANCES).value();
+			gpukit::uniform_set_create_bindless(_pipeline->shader, 0, 0, MAX_INSTANCES).value();
 }
 
 GeometryPass::~GeometryPass() {
-	_backend->buffer_free(_scene_buffer);
-	_backend->buffer_free(_instance_buffer);
-	_backend->buffer_free(_material_buffer);
-	_backend->uniform_set_free(_bindless_textures);
+	gpukit::buffer_free(_scene_buffer);
+	gpukit::buffer_free(_instance_buffer);
+	gpukit::buffer_free(_material_buffer);
+	gpukit::uniform_set_free(_bindless_textures);
 }
 
 void GeometryPass::setup(RenderGraph& graph) {
-	_g_position = graph.declare_image("GBuffer_Position", { DataFormat::R16G16B16A16_SFLOAT });
-	_g_normal = graph.declare_image("GBuffer_Normal", { DataFormat::R16G16B16A16_SFLOAT });
-	_g_albedo = graph.declare_image("GBuffer_Albedo", { DataFormat::R8G8B8A8_UNORM });
-	_g_depth = graph.declare_image("GBuffer_Depth", { DataFormat::D32_SFLOAT });
+	_g_position =
+			graph.declare_image("GBuffer_Position", { gpukit::DataFormat::R16G16B16A16_SFLOAT });
+	_g_normal = graph.declare_image("GBuffer_Normal", { gpukit::DataFormat::R16G16B16A16_SFLOAT });
+	_g_albedo = graph.declare_image("GBuffer_Albedo", { gpukit::DataFormat::R8G8B8A8_UNORM });
+	_g_depth = graph.declare_image("GBuffer_Depth", { gpukit::DataFormat::D32_SFLOAT });
 
 	// Define usage
 	graph.set_render_target(_g_position);
@@ -96,34 +96,35 @@ void GeometryPass::setup(RenderGraph& graph) {
 	graph.set_render_target(_g_depth);
 }
 
-void GeometryPass::execute(CommandBuffer cmd, RenderGraph& graph, const RenderQueue& queue) {
+void GeometryPass::execute(
+		gpukit::CommandBuffer cmd, RenderGraph& graph, const RenderQueue& queue) {
 	// Upload materials & bindless descriptors
 	{
-		MaterialData* gpu_mats = (MaterialData*)_backend->buffer_map(_material_buffer).value();
+		MaterialData* gpu_mats =
+				reinterpret_cast<MaterialData*>(gpukit::buffer_map(_material_buffer).value());
 
-		for (size_t i = 0; i < queue.materials.size(); ++i) {
+		const size_t mat_count = std::min<size_t>(queue.materials.size(), MAX_INSTANCES);
+		for (size_t i = 0; i < mat_count; ++i) {
 			const auto& q_mat = queue.materials[i];
 
 			// Write Buffer Data
 			gpu_mats[i].base_color = q_mat.base_color;
-			gpu_mats[i].diffuse_tex_id = (uint32_t)i + 1; // Slot index (0 is white)
+			gpu_mats[i].diffuse_tex_id = static_cast<uint32_t>(i);
 
 			// Update Descriptor
-			// TODO: In production, optimize this to only update changed slots or use global
-			// bindless
 			if (q_mat.albedo_map) {
-				_backend->uniform_set_update_texture(_bindless_textures, 0, (uint32_t)i + 1,
+				gpukit::uniform_set_update_texture(_bindless_textures, 0, static_cast<uint32_t>(i),
 						q_mat.albedo_map->get_image(), q_mat.albedo_map->get_sampler());
 			}
 		}
-		_backend->buffer_unmap(_material_buffer);
+		gpukit::buffer_unmap(_material_buffer);
 	}
 
 	// Upload Scene Data
 	{
-		SceneData* scene = (SceneData*)_backend->buffer_map(_scene_buffer).value();
+		SceneData* scene = reinterpret_cast<SceneData*>(gpukit::buffer_map(_scene_buffer).value());
 		scene->viewproj = queue.viewproj;
-		_backend->buffer_unmap(_scene_buffer);
+		gpukit::buffer_unmap(_scene_buffer);
 	}
 
 	struct DrawCmd {
@@ -135,7 +136,8 @@ void GeometryPass::execute(CommandBuffer cmd, RenderGraph& graph, const RenderQu
 
 	// Flatten Queue Batches into Linear GPU Buffer
 	{
-		InstanceData* gpu_instances = (InstanceData*)_backend->buffer_map(_instance_buffer).value();
+		InstanceData* gpu_instances =
+				reinterpret_cast<InstanceData*>(gpukit::buffer_map(_instance_buffer).value());
 		size_t current_offset = 0;
 
 		for (const auto& batch : queue.opaque_batches) {
@@ -153,17 +155,18 @@ void GeometryPass::execute(CommandBuffer cmd, RenderGraph& graph, const RenderQu
 				gpu_instances[current_offset + i].material_id = batch.instances[i].material_index;
 			}
 
-			draw_cmds.push_back({ batch.mesh, (uint32_t)count, (uint32_t)current_offset });
+			draw_cmds.push_back({ batch.mesh, static_cast<uint32_t>(count),
+					static_cast<uint32_t>(current_offset) });
 			current_offset += count;
 		}
-		_backend->buffer_unmap(_instance_buffer);
+		gpukit::buffer_unmap(_instance_buffer);
 	}
 
 	// Retrieve G-Buffer resources
-	Image g_position = graph.get_image(_g_position);
-	Image g_normal = graph.get_image(_g_normal);
-	Image g_albedo = graph.get_image(_g_albedo);
-	Image g_depth = graph.get_image(_g_depth);
+	gpukit::Image g_position = graph.get_image(_g_position);
+	gpukit::Image g_normal = graph.get_image(_g_normal);
+	gpukit::Image g_albedo = graph.get_image(_g_albedo);
+	gpukit::Image g_depth = graph.get_image(_g_depth);
 
 	if (!g_position || !g_normal || !g_albedo || !g_depth) {
 		GL_LOG_ERROR("[GeometryPass::execute] Could not retrieve render resources.");
@@ -171,30 +174,32 @@ void GeometryPass::execute(CommandBuffer cmd, RenderGraph& graph, const RenderQu
 	}
 
 	// Define Attachments
-	RenderingAttachment pos_att = {};
+	gpukit::RenderingAttachment pos_att = {};
 	pos_att.image = g_position;
-	pos_att.load_op = AttachmentLoadOp::CLEAR;
-	pos_att.store_op = AttachmentStoreOp::STORE;
-	pos_att.clear_color = COLOR_TRANSPARENT;
+	pos_att.load_op = gpukit::AttachmentLoadOp::CLEAR;
+	pos_att.store_op = gpukit::AttachmentStoreOp::STORE;
+	pos_att.clear_color = gpukit::COLOR_TRANSPARENT;
 
-	RenderingAttachment norm_att = {};
+	gpukit::RenderingAttachment norm_att = {};
 	norm_att.image = g_normal;
-	norm_att.load_op = AttachmentLoadOp::CLEAR;
-	norm_att.store_op = AttachmentStoreOp::STORE;
-	norm_att.clear_color = COLOR_TRANSPARENT;
+	norm_att.load_op = gpukit::AttachmentLoadOp::CLEAR;
+	norm_att.store_op = gpukit::AttachmentStoreOp::STORE;
+	norm_att.clear_color = gpukit::COLOR_TRANSPARENT;
 
-	RenderingAttachment color_att = {};
+	gpukit::RenderingAttachment color_att = {};
 	color_att.image = g_albedo;
-	color_att.load_op = AttachmentLoadOp::CLEAR;
-	color_att.store_op = AttachmentStoreOp::STORE;
-	color_att.clear_color = COLOR_TRANSPARENT;
+	color_att.load_op = gpukit::AttachmentLoadOp::CLEAR;
+	color_att.store_op = gpukit::AttachmentStoreOp::STORE;
+	color_att.clear_color = gpukit::COLOR_TRANSPARENT;
 
-	Vec2u target_size = _backend->image_get_size(g_albedo).value();
+	gpukit::Vec2u target_size = gpukit::image_get_size(g_albedo).value();
 
-	_backend->command_begin_rendering(cmd, target_size, { pos_att, norm_att, color_att }, g_depth);
+	const std::array<gpukit::RenderingAttachment, 3> attachments = { pos_att, norm_att, color_att };
+
+	gpukit::command_begin_rendering(cmd, target_size, attachments, g_depth);
 	{
-		_backend->command_bind_graphics_pipeline(cmd, _pipeline->pipeline);
-		_backend->command_bind_uniform_sets(cmd, _pipeline->shader, 0, { _bindless_textures });
+		gpukit::command_bind_graphics_pipeline(cmd, _pipeline->pipeline);
+		gpukit::command_bind_uniform_sets(cmd, _pipeline->shader, 0, _bindless_textures);
 
 		// Draw Loop
 		for (const auto& dc : draw_cmds) {
@@ -205,13 +210,14 @@ void GeometryPass::execute(CommandBuffer cmd, RenderGraph& graph, const RenderQu
 			pc.material_buffer_addr = _material_buffer_addr;
 			pc.base_instance_offset = dc.first_instance;
 
-			_backend->command_push_constants(cmd, _pipeline->shader, 0, sizeof(PushConstants), &pc);
+			gpukit::command_push_constants(cmd, _pipeline->shader, 0, sizeof(PushConstants), &pc);
 
-			_backend->command_bind_index_buffer(cmd, dc.mesh->index_buffer, 0, IndexType::UINT32);
-			_backend->command_draw_indexed(cmd, dc.mesh->index_count, dc.instance_count);
+			gpukit::command_bind_index_buffer(
+					cmd, dc.mesh->index_buffer, 0, gpukit::IndexType::UINT32);
+			gpukit::command_draw_indexed(cmd, dc.mesh->index_count, dc.instance_count);
 		}
 	}
-	_backend->command_end_rendering(cmd);
+	gpukit::command_end_rendering(cmd);
 }
 
-} //namespace gl
+} //namespace glsim

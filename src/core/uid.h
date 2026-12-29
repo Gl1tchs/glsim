@@ -1,6 +1,6 @@
 #pragma once
 
-namespace gl {
+namespace glsim {
 
 struct UID {
 	uint64_t value;
@@ -23,10 +23,10 @@ struct UID {
 
 inline const UID INVALID_UID = 0;
 
-} //namespace gl
+} //namespace glsim
 
 namespace std {
-template <> struct hash<gl::UID> {
-	size_t operator()(const gl::UID& uuid) const { return (uint64_t)uuid; }
+template <> struct hash<glsim::UID> {
+	size_t operator()(const glsim::UID& uuid) const { return (uint64_t)uuid; }
 };
 } //namespace std

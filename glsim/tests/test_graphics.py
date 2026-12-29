@@ -2,20 +2,24 @@ import os
 import sys
 import time
 
-from pyglsim import (
+from glsim import (
+    CameraComponent,
+    EventType,
+    GpuContext,
+    Input,
+    KeyCode,
+    MeshComponent,
+    PhysicsSystem,
+    PrimitiveType,
+    RenderingSystem,
+    RigidbodyComponent,
+    TransformComponent,
     Vec2u,
     Vec3f,
-    PrimitiveType,
-    World,
-    GpuContext,
     Window,
-    RenderingSystem,
-    KeyCode,
     WindowMinimizeEvent,
-    EventType,
+    World,
     subscribe_event,
-    Input,
-    PhysicsSystem,
 )
 
 
@@ -30,26 +34,26 @@ def main() -> None:
 
     window = None
     if "--headless" not in sys.argv:
-        window = Window(gpu, Vec2u(800, 600), "Hello pyglsim")
+        window = Window(gpu, Vec2u(800, 600), "Hello glsim")
         world.add_system(RenderingSystem(gpu, window))
 
         subscribe_event(EventType.WINDOW_MINIMIZE, on_window_minimize)
 
     # Setup camera
     c = world.spawn()
-    world.get_transform(c).position.z = 5
-    world.get_camera(c)
+    world.add_component(c, TransformComponent).position.z = 5
+    world.add_component(c, CameraComponent)
 
-    # Create a cube
+    # Create a sphere
     e = world.spawn()
-    mc = world.get_mesh(e)
+    mc = world.add_component(e, MeshComponent)
     mc.primitive_type = PrimitiveType.SPHERE
 
-    t = world.get_transform(e)
+    t = world.get_component(e, TransformComponent)
     t.position.z = -2
     t.scale = Vec3f(0.25, 0.25, 0.25)
 
-    rb = world.get_rigidbody(e)
+    rb = world.add_component(e, RigidbodyComponent)
     rb.use_gravity = False
 
     world.add_system(PhysicsSystem(gpu))

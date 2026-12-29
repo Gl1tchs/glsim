@@ -1,6 +1,6 @@
 #pragma once
 
-namespace gl {
+namespace glsim {
 
 class Timer {
 public:
@@ -32,4 +32,4 @@ private:
 	float _delta_time = 0.0f;
 };
 
-} // namespace gl
+} // namespace glsim

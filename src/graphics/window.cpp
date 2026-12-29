@@ -4,85 +4,85 @@
 #include "core/event_system.h"
 #include "core/input.h"
 #include "core/log.h"
-#include "glgpu/types.h"
+#include "gpukit/types.h"
+
+#ifndef GL_HEADLESS
+#include <gpukit_sdl2_glue.h>
 
 #include <SDL2/SDL.h>
-#include <SDL2/SDL_syswm.h>
 #include <SDL2/SDL_video.h>
+#endif
 
-namespace gl {
+namespace glsim {
 
-Window::Window(GpuContext& ctx, const Vec2u& size, const char* title) :
-		_backend(ctx.get_backend()), _size(size) {
-	if (!_backend->is_swapchain_supported()) {
-		GL_ASSERT(false, "[Window::Window()] Swapchain is not supported.");
-	}
-
+Window::Window(GpuContext& ctx, const gpukit::Vec2u& size, const char* title) : _size(size) {
+#ifndef GL_HEADLESS
 	if (SDL_Init(SDL_INIT_VIDEO) < 0) {
 		GL_LOG_ERROR("SDL could not initialize! SDL_Error: {}", SDL_GetError());
 		return;
 	}
 
-	SDL_Window* window = SDL_CreateWindow(title, SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED,
-			size.x, size.y, SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
+	_window = SDL_CreateWindow(title, SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, size.x,
+			size.y, SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
 
-	if (window == nullptr) {
+	if (_window == nullptr) {
 		GL_LOG_ERROR("Window could not be created! SDL_Error: {}", SDL_GetError());
 		SDL_Quit();
 		return;
 	}
 
-	void* connection_handle = nullptr;
-	void* window_handle = nullptr;
+	gpukit::DeviceCreateInfo surface_info = {};
+	GL_ASSERT(gpukit::extract_sdl2_info(surface_info, _window),
+			"[Window::Window()] Failed to extract native SDL2 window handles.");
 
-	SDL_SysWMinfo wm_info;
-	SDL_VERSION(&wm_info.version);
-	if (SDL_GetWindowWMInfo(window, &wm_info)) {
-#if defined(__linux)
-		if (wm_info.subsystem == SDL_SYSWM_X11) {
-			connection_handle = wm_info.info.x11.display;
-			window_handle = (void*)wm_info.info.x11.window;
-		} else {
-			GL_ASSERT(false, "Only X11 and windows is supported.");
-		}
-#elif defined(_WIN32)
-		if (wm_info.subsystem == SDL_SYSWM_WINDOWS) {
-			window_handle = (void*)wm_info.info.win.window;
-			connection_handle = (void*)wm_info.info.win.hinstance; // Usually
-		} else {
-			GL_ASSERT(false, "Unknown window manager.");
-		}
-#else
-#error "Unsupported OS"
-#endif
+	ctx.init_with_surface(surface_info.native_connection_handle, surface_info.native_window_handle);
+
+	if (!gpukit::is_swapchain_supported()) {
+		GL_ASSERT(false, "[Window::Window()] Swapchain is not supported.");
 	}
 
-	// NOTE: this will recreate the surface and very error prone.
-	GL_ASSERT(ctx.get_backend()->attach_surface(connection_handle, window_handle).is_ok());
-
-	_graphics_queue = _backend->queue_get(QueueType::GRAPHICS).value();
-	_present_queue = _backend->queue_get(QueueType::PRESENT).value();
+	_graphics_queue = gpukit::queue_get(gpukit::QueueType::GRAPHICS).value();
+	_present_queue = gpukit::queue_get(gpukit::QueueType::PRESENT).value();
 
 	// Create swapchain
-	_swapchain = _backend->swapchain_create().value();
-	_backend->swapchain_resize(_graphics_queue, _swapchain, size, true /* vsync */);
+	_swapchain = gpukit::swapchain_create().value();
+	gpukit::swapchain_resize(_graphics_queue, _swapchain, size, true /* vsync */);
 
-	event::subscribe<WindowCloseEvent>([&](WindowCloseEvent e) { _window_should_close = true; });
+	_close_sub_id = event::subscribe<WindowCloseEvent>(
+			[this](const WindowCloseEvent&) { _window_should_close = true; });
 
 	// Initialize input system
 	Input::init();
+#else
+	ctx.select();
+	(void)title;
+#endif
 }
 
 Window::~Window() {
-	_backend->swapchain_free(_swapchain);
+	if (_close_sub_id != 0) {
+		event::unsubscribe<WindowCloseEvent>(_close_sub_id);
+	}
 
-	SDL_DestroyWindow(_window);
+	if (_swapchain != GL_NULL_HANDLE) {
+		gpukit::device_wait();
+		gpukit::swapchain_free(_swapchain);
+		_swapchain = GL_NULL_HANDLE;
+	}
+
+#ifndef GL_HEADLESS
+	if (_window != nullptr) {
+		SDL_DestroyWindow(_window);
+		_window = nullptr;
+	}
 	SDL_Quit();
+#endif
 }
 
 bool Window::should_close() const { return _window_should_close; }
 
 void Window::poll_events() const {
+#ifndef GL_HEADLESS
 	SDL_Event e;
 	while (SDL_PollEvent(&e) != 0) {
 		if (e.type == SDL_QUIT) {
@@ -91,7 +91,7 @@ void Window::poll_events() const {
 
 		if (e.type == SDL_WINDOWEVENT) {
 			if (e.window.event == SDL_WINDOWEVENT_RESIZED) {
-				Vec2u new_size((uint32_t)e.window.data1, (uint32_t)e.window.data2);
+				gpukit::Vec2u new_size((uint32_t)e.window.data1, (uint32_t)e.window.data2);
 
 				_size = new_size;
 				event::notify<WindowResizeEvent>(WindowResizeEvent{
@@ -105,10 +105,11 @@ void Window::poll_events() const {
 		}
 
 		if (e.type == SDL_KEYDOWN) {
-			// TODO: Filter out repeats if desired (e.key.repeat != 0)
-			event::notify<KeyPressEvent>(KeyPressEvent{
-					.key_code = static_cast<KeyCode>(e.key.keysym.sym),
-			});
+			if (e.key.repeat == 0) {
+				event::notify<KeyPressEvent>(KeyPressEvent{
+						.key_code = static_cast<KeyCode>(e.key.keysym.sym),
+				});
+			}
 		}
 
 		if (e.type == SDL_KEYUP) {
@@ -147,47 +148,63 @@ void Window::poll_events() const {
 			});
 		}
 	}
+#endif
 }
 
-Image Window::get_target(Semaphore wait_sem) {
-	// Acquire the next image from the swapchain
-	// This tells the GPU: "Give me an image index I can draw into."
-	// It signals 'image_available_sem' when the image is actually ready to be written to.
+gpukit::Image Window::get_target(gpukit::Semaphore wait_sem, uint32_t* o_image_index) {
+	if (_swapchain == GL_NULL_HANDLE) {
+		return GL_NULL_HANDLE;
+	}
+
 	uint32_t image_index = 0;
-	const auto acquire_result =
-			_backend->swapchain_acquire_image(_swapchain, wait_sem, &image_index);
+	const auto acquire_result = gpukit::swapchain_acquire_image(_swapchain, wait_sem, &image_index);
 
 	if (acquire_result.is_error()) {
 		switch (acquire_result.error()) {
-			case Error::SWAPCHAIN_OUT_OF_DATE:
+			case gpukit::Error::SWAPCHAIN_OUT_OF_DATE:
 				on_resize(get_size());
 				return GL_NULL_HANDLE;
-			case Error::SWAPCHAIN_SUBOPTIMAL:
+			case gpukit::Error::SWAPCHAIN_SUBOPTIMAL:
 				GL_LOG_FATAL("[Window::get_target] Failed to acquire swapchain image.");
 				return GL_NULL_HANDLE;
 			default:
-				break;
+				return GL_NULL_HANDLE;
 		}
+	}
+
+	if (o_image_index) {
+		*o_image_index = image_index;
 	}
 
 	return *acquire_result;
 }
 
-void Window::present(Semaphore signal_sem) {
-	if (!_backend->queue_present(_present_queue, _swapchain, signal_sem)) {
+void Window::present(gpukit::Semaphore signal_sem) {
+	if (_swapchain == GL_NULL_HANDLE) {
+		return;
+	}
+
+	if (gpukit::queue_present(_present_queue, _swapchain, signal_sem).is_error()) {
 		on_resize(get_size());
 	}
 }
 
-void Window::on_resize(const Vec2u& size) {
-	_backend->device_wait();
-	_backend->swapchain_resize(_graphics_queue, _swapchain, size, true);
+void Window::on_resize(const gpukit::Vec2u& size) {
+	if (_swapchain == GL_NULL_HANDLE || size.x == 0 || size.y == 0) {
+		return;
+	}
+	gpukit::device_wait();
+	gpukit::swapchain_resize(_graphics_queue, _swapchain, size, true);
 }
 
-const Vec2u& Window::get_size() const { return _size; }
+const gpukit::Vec2u& Window::get_size() const { return _size; }
 
-DataFormat Window::get_swapchain_format() const {
-	return _backend->swapchain_get_format(_swapchain).value();
+gpukit::DataFormat Window::get_swapchain_format() const {
+	return gpukit::swapchain_get_format(_swapchain).value();
 }
 
-} // namespace gl
+uint32_t Window::get_swapchain_image_count() const {
+	return static_cast<uint32_t>(gpukit::swapchain_get_image_count(_swapchain).value());
+}
+
+} // namespace glsim

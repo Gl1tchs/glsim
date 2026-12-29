@@ -1,15 +1,15 @@
 #pragma once
 
-#include "glgpu/backend.h"
-#include "glgpu/types.h"
+#include "gpukit/device.h"
+#include "gpukit/types.h"
 
-namespace gl {
+namespace glsim {
 
 struct GraphicsPipelineCreateInfo {
-	std::vector<DataFormat> color_attachments;
-	DataFormat depth_attachment = DataFormat::UNDEFINED;
+	std::vector<gpukit::DataFormat> color_attachments;
+	gpukit::DataFormat depth_attachment = gpukit::DataFormat::UNDEFINED;
 
-	RenderPrimitive primitive = RenderPrimitive::TRIANGLE_LIST;
+	gpukit::RenderPrimitive primitive = gpukit::RenderPrimitive::TRIANGLE_LIST;
 
 	bool enable_blend = false;
 	bool enable_depth_testing = true;
@@ -22,16 +22,12 @@ struct GraphicsPipelineCreateInfo {
 };
 
 struct GraphicsPipeline {
-	Pipeline pipeline;
-	Shader shader;
+	gpukit::Pipeline pipeline = GL_NULL_HANDLE;
+	gpukit::Shader shader = GL_NULL_HANDLE;
 
 	~GraphicsPipeline();
 
-	static std::shared_ptr<GraphicsPipeline> create(
-			std::shared_ptr<RenderBackend> backend, const GraphicsPipelineCreateInfo& info);
-
-private:
-	std::shared_ptr<RenderBackend> _backend;
+	static std::shared_ptr<GraphicsPipeline> create(const GraphicsPipelineCreateInfo& info);
 };
 
-} //namespace gl
+} //namespace glsim

@@ -1,6 +1,6 @@
 #include "core/timer.h"
 
-namespace gl {
+namespace glsim {
 
 Timer::Timer() { reset(); }
 
@@ -31,4 +31,4 @@ double Timer::get_total_time() const {
 	return total.count();
 }
 
-} // namespace gl
+} // namespace glsim

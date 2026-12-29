@@ -2,7 +2,7 @@
 
 #include "core/system.h"
 
-namespace gl {
+namespace glsim {
 
 World::~World() { cleanup(); }
 
@@ -10,6 +10,7 @@ void World::cleanup() {
 	for (auto& system : _systems) {
 		system->on_destroy(*this);
 	}
+	_systems.clear();
 }
 
 void World::update(float dt) {
@@ -20,7 +21,7 @@ void World::update(float dt) {
 
 void World::add_system(std::shared_ptr<System> system) {
 	system->on_init(*this);
-	_systems.push_back(system);
+	_systems.push_back(std::move(system));
 }
 
-} //namespace gl
+} //namespace glsim

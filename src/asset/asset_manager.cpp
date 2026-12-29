@@ -1,6 +1,6 @@
 #include "asset/asset_manager.h"
 
-namespace gl {
+namespace glsim {
 
 AssetManager::~AssetManager() { clear(); }
 
@@ -12,4 +12,4 @@ void AssetManager::collect_garbage() {
 	}
 }
 
-} //namespace gl
+} //namespace glsim

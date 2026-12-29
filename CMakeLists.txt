@@ -34,9 +34,11 @@ endif()
 # ------------------------------------------------------------------------------
 # Dependencies
 # ------------------------------------------------------------------------------
-set(GL_BUILD_TESTBED OFF CACHE BOOL "" FORCE)
-set(GL_ENABLE_POSITION_INDEPENDENT_CODE "" FORCE)
-add_subdirectory(external/glgpu)
+set(GPUKIT_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(GPUKIT_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(GPUKIT_BUILD_COMPUTE_MODULE OFF CACHE BOOL "" FORCE)
+set(GPUKIT_ENABLE_POSITION_INDEPENDENT_CODE ON CACHE BOOL "" FORCE)
+add_subdirectory(external/gpukit)
 
 add_subdirectory(external/pybind11)
 
@@ -44,29 +46,35 @@ add_subdirectory(external/pybind11)
 add_subdirectory(shaders)
 
 # ------------------------------------------------------------------------------
-# glsim static library 
+# glsim static library
 # ------------------------------------------------------------------------------
-file(GLOB_RECURSE SOURCE_FILES "src/*.cpp" "src/*.h")
+file(GLOB_RECURSE SOURCE_FILES CONFIGURE_DEPENDS "src/*.cpp" "src/*.h" "src/*.inl")
 
 add_library(glsim STATIC ${SOURCE_FILES})
+add_dependencies(glsim glsim_shaders)
 
 target_include_directories(glsim PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}/src/
     ${CMAKE_BINARY_DIR}/include
-    ${CMAKE_CURRENT_LIST_DIR}/external/glgpu/include/
+    ${CMAKE_CURRENT_LIST_DIR}/external/gpukit/misc
     ${CMAKE_CURRENT_LIST_DIR}/external/stb
 )
 
-target_link_libraries(glsim PRIVATE glgpu)
+target_link_libraries(glsim PUBLIC gpukit::gpukit)
 
 target_precompile_headers(glsim PUBLIC src/pch.h)
 
 # If not headless mode link into SDL2
 if(NOT GL_HEADLESS)
     find_package(SDL2 REQUIRED)
-    target_link_libraries(glsim PRIVATE SDL2)
+    if(TARGET SDL2::SDL2)
+        target_link_libraries(glsim PUBLIC SDL2::SDL2)
+    else()
+        target_include_directories(glsim PUBLIC ${SDL2_INCLUDE_DIRS})
+        target_link_libraries(glsim PUBLIC ${SDL2_LIBRARIES})
+    endif()
 else()
-    target_compile_definitions(glsim PRIVATE GL_HEADLESS)
+    target_compile_definitions(glsim PUBLIC GL_HEADLESS)
 endif()
 
 
@@ -74,6 +82,7 @@ endif()
 # Tests / Sandbox
 # ------------------------------------------------------------------------------
 if(GL_BUILD_TESTS)
+  enable_testing()
   add_subdirectory(tests)
 endif()
 
@@ -82,25 +91,20 @@ if (GL_BUILD_SANDBOX)
 endif()
 
 # ------------------------------------------------------------------------------
-# pyglsim 
+# glsim python bindings
 # ------------------------------------------------------------------------------
-python_add_library(_pyglsim
+python_add_library(_glsim
     MODULE
-    ${CMAKE_CURRENT_LIST_DIR}/pyglsim/bindings.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/glsim/bindings.cpp
     WITH_SOABI
 )
 
-target_include_directories(_pyglsim PRIVATE
-    ${glsim_INCLUDE_DIRECTORIES}
-    ${CMAKE_CURRENT_LIST_DIR}/external/pybind11/include/
-)
-
-target_link_libraries(_pyglsim PRIVATE glsim pybind11::headers)
+target_link_libraries(_glsim PRIVATE glsim pybind11::headers)
 
 # We tell CMake to output the binaries directly into the Python package folder
-set_target_properties(_pyglsim PROPERTIES
-    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/pyglsim"
+set_target_properties(_glsim PROPERTIES
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/glsim"
 )
 
 # The install directory is the output (wheel) directory
-install(TARGETS _pyglsim DESTINATION "pyglsim")
+install(TARGETS _glsim DESTINATION "glsim")

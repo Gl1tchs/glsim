@@ -1,18 +1,34 @@
 #pragma once
 
-#include "glgpu/backend.h"
+#include "gpukit/device.h"
 
-namespace gl {
+namespace glsim {
 
 class GpuContext {
 public:
-	GpuContext();
-	~GpuContext() = default;
+	GpuContext() = default;
+	~GpuContext();
 
-	std::shared_ptr<RenderBackend> get_backend();
+	GpuContext(const GpuContext&) = delete;
+	GpuContext& operator=(const GpuContext&) = delete;
+	GpuContext(GpuContext&& other) noexcept;
+	GpuContext& operator=(GpuContext&& other) noexcept;
+
+	void init_headless();
+	void init_with_surface(void* connection_handle, void* window_handle);
+
+	bool is_initialized() const;
+
+	gpukit::DeviceHandle get_device();
+
+	void select();
 
 private:
-	std::shared_ptr<RenderBackend> _backend;
+	void _shutdown();
+
+private:
+	gpukit::DeviceHandle _device = GL_NULL_HANDLE;
+	bool _has_surface = false;
 };
 
-} //namespace gl
+} //namespace glsim

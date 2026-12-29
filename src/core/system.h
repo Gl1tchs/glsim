@@ -2,7 +2,7 @@
 
 #include "core/registry.h"
 
-namespace gl {
+namespace glsim {
 
 class System {
 public:
@@ -13,4 +13,4 @@ public:
 	virtual void on_destroy(Registry& registry) {};
 };
 
-} //namespace gl
+} //namespace glsim

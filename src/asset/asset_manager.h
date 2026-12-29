@@ -2,7 +2,7 @@
 
 #include "asset/asset_registry.h"
 
-namespace gl {
+namespace glsim {
 
 class AssetManager {
 public:
@@ -31,6 +31,6 @@ private:
 	std::unordered_map<std::type_index, std::shared_ptr<IAssetRegistry>> _registries;
 };
 
-} //namespace gl
+} //namespace glsim
 
 #include "asset/asset_manager.inl"
