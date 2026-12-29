@@ -140,6 +140,7 @@ target_link_libraries(_glsim PRIVATE glsim pybind11::headers)
 # We tell CMake to output the binaries directly into the Python package folder
 set_target_properties(_glsim PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/glsim"
+    INSTALL_RPATH_USE_LINK_PATH TRUE
 )
 
 # The install directory is the output (wheel) directory
